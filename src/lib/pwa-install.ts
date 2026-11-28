@@ -19,6 +19,30 @@ let installed = false
 let started = false
 const listeners = new Set<Listener>()
 
+/**
+ * Remembers in this browser that the app was installed from it (appinstalled / accepted
+ * prompt), so the Android install block does not ask again from a browser tab. A later
+ * `beforeinstallprompt` proves the app is NOT installed (e.g. uninstalled) and clears it.
+ */
+const INSTALLED_FLAG_KEY = 'cityroute-pwa-installed'
+
+function readInstalledFlag(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(INSTALLED_FLAG_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeInstalledFlag(value: boolean) {
+  try {
+    if (value) window.localStorage.setItem(INSTALLED_FLAG_KEY, '1')
+    else window.localStorage.removeItem(INSTALLED_FLAG_KEY)
+  } catch {
+    /* storage unavailable: the block may show again, which is harmless */
+  }
+}
+
 function notify() {
   for (const listener of listeners) listener()
 }
@@ -33,11 +57,13 @@ export function startPwaInstallCapture(target: Window | undefined = typeof windo
     if (installPlatform() !== 'android') return
     event.preventDefault() // keep it for our own button instead of the mini-infobar
     deferredPrompt = event as BeforeInstallPromptEvent
+    writeInstalledFlag(false) // the browser offers installation: it is not installed
     notify()
   })
   target.addEventListener('appinstalled', () => {
     installed = true
     deferredPrompt = null
+    writeInstalledFlag(true)
     notify()
   })
 }
@@ -92,6 +118,18 @@ export function installPlatform(): 'android' | 'ios' | null {
   return null
 }
 
+export type AndroidBrowser = 'chrome' | 'samsung' | 'firefox' | 'edge' | 'opera' | 'other'
+
+/** Which Android browser is in use, for the matching manual install instructions. */
+export function detectAndroidBrowser(ua: string = typeof navigator === 'undefined' ? '' : navigator.userAgent): AndroidBrowser {
+  if (/SamsungBrowser/i.test(ua)) return 'samsung'
+  if (/EdgA|Edg\//i.test(ua)) return 'edge'
+  if (/OPR\/|Opera/i.test(ua)) return 'opera'
+  if (/Firefox|FxiOS/i.test(ua)) return 'firefox'
+  if (/Chrome\//i.test(ua)) return 'chrome'
+  return 'other'
+}
+
 export type PwaInstallState = {
   /** Native install dialog available (Android Chrome / Samsung Internet / Edge). */
   canPrompt: boolean
@@ -99,16 +137,47 @@ export type PwaInstallState = {
   showIosInstructions: boolean
   /** Already running as an installed app. */
   standalone: boolean
+  /**
+   * Android browser tab where the app is not known to be installed: offer installation
+   * (native prompt when `canPrompt`, otherwise browser-specific instructions).
+   */
+  androidInstallable: boolean
+  androidBrowser: AndroidBrowser
 }
 
 export function getPwaInstallState(): PwaInstallState {
   const standalone = installed || isStandaloneDisplay()
   const platform = installPlatform()
+  const androidInstallable = !standalone && platform === 'android' && (deferredPrompt !== null || !readInstalledFlag())
   return {
     canPrompt: !standalone && platform === 'android' && deferredPrompt !== null,
     showIosInstructions: !standalone && platform === 'ios',
     standalone,
+    androidInstallable,
+    androidBrowser: detectAndroidBrowser(),
   }
+}
+
+/**
+ * Chrome may raise `beforeinstallprompt` a moment after the page loads. When the user taps
+ * install before that, wait briefly for the real prompt instead of falling back at once.
+ * Resolves true as soon as a prompt is available, false after `timeoutMs`.
+ */
+export function waitForInstallPrompt(timeoutMs: number): Promise<boolean> {
+  if (deferredPrompt) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const listener = () => {
+      if (!deferredPrompt) return
+      listeners.delete(listener)
+      clearTimeout(timer)
+      resolve(true)
+    }
+    const timer = setTimeout(() => {
+      listeners.delete(listener)
+      resolve(deferredPrompt !== null)
+    }, timeoutMs)
+    listeners.add(listener)
+  })
 }
 
 /** Opens the native install dialog. Returns the user's choice, or 'unavailable'. */
@@ -119,7 +188,10 @@ export async function promptPwaInstall(): Promise<'accepted' | 'dismissed' | 'un
   notify()
   await event.prompt()
   const choice = await event.userChoice
-  if (choice.outcome === 'accepted') installed = true
+  if (choice.outcome === 'accepted') {
+    installed = true
+    writeInstalledFlag(true)
+  }
   notify()
   return choice.outcome
 }
@@ -143,4 +215,5 @@ export function resetPwaInstallForTests() {
   installed = false
   started = false
   listeners.clear()
+  writeInstalledFlag(false)
 }

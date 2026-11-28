@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { AppBrand } from '@/components/AppBrand'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
-import { OfflineAudioCard } from '@/components/OfflineAudioCard'
-import { OfflineMapCard } from '@/components/OfflineMapCard'
+import { OfflineMaterialsSection } from '@/components/OfflineMaterialsSection'
+import { AndroidInstallCard } from '@/components/AndroidInstallCard'
+import '@/styles/home-page.css'
 import { getOfflineMapSource } from '@/lib/offline-map-config'
 import { LoginView } from '@/pages/LoginPage'
 import { ExamDriveSession } from '@/components/ExamDriveSession'
@@ -36,6 +37,8 @@ function PreviewDemoHomePage() {
         <p className="tag" role="status">DEMO · ადგილობრივი მონაცემები · სინთეზური მომხმარებელი</p>
       </header>
 
+      <AndroidInstallCard />
+
       <div className="route-list" data-testid="demo-route-list">
         {routes.map((route, index) => (
           <Link
@@ -62,9 +65,8 @@ function PreviewDemoHomePage() {
         ))}
       </div>
 
-      {/* Same offline download cards as the real Home page (map card hides itself until a tile host is configured). */}
-      <OfflineAudioCard />
-      <OfflineMapCard />
+      {/* Same offline materials section as the real routes page. */}
+      <OfflineMaterialsSection />
 
       <footer className="home-footer">
         <p className="muted home-meta">Demo progress is stored only in this browser.</p>

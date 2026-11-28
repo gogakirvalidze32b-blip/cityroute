@@ -11,13 +11,19 @@ import {
 } from '@/lib/offline-audio'
 import '@/styles/offline-audio.css'
 
+type Props = {
+  /** Explain clearly (instead of rendering nothing) when this browser cannot store audio offline. */
+  showUnavailable?: boolean
+}
+
 /**
- * „ხმები ოფლაინისთვის" — shows whether all route voice instructions are stored on
- * this device, and lets the user prepare (download) or remove them. Nothing is
- * downloaded automatically. Display + cache only: navigation, GPS and the audio
- * trigger logic are not touched.
+ * „ხმოვანი ინსტრუქციები" — shows whether all route voice instructions (one shared set of
+ * WAV files used by every route) are stored on this device, and lets the user download
+ * them for offline use or remove them. Nothing is downloaded automatically. Display +
+ * cache only: navigation, GPS, the instruction texts, their order and the audio trigger
+ * logic are not touched.
  */
-export function OfflineAudioCard() {
+export function OfflineAudioCard({ showUnavailable = false }: Props = {}) {
   const { online } = useOnlineStatus()
   const [status, setStatus] = useState<OfflineAudioStatus | null>(null)
   const [progress, setProgress] = useState<DownloadProgress | null>(null)
@@ -63,17 +69,34 @@ export function OfflineAudioCard() {
     }
   }
 
+  if (status?.state === 'unsupported' && showUnavailable) {
+    return (
+      <section className="offline-audio is-unavailable" aria-labelledby="offline-audio-title" data-testid="offline-audio-unavailable">
+        <div className="offline-audio__head">
+          <span className="offline-audio__icon" aria-hidden="true">🔊</span>
+          <div>
+            <h2 id="offline-audio-title">ხმოვანი ინსტრუქციები</h2>
+            <p className="offline-audio__status" role="status">ეს ბრაუზერი ხმოვანი ინსტრუქციების ოფლაინ შენახვას ვერ უჭერს მხარს.</p>
+          </div>
+        </div>
+      </section>
+    )
+  }
   if (!status || status.state === 'unsupported') return null
 
   const ready = status.state === 'ready'
   const metered = isLikelyMeteredConnection()
+  const percent = busy && progress ? Math.floor((progress.done / progress.total) * 100) : null
 
   return (
     <section className={`offline-audio${ready ? ' is-ready' : ''}`} aria-labelledby="offline-audio-title" data-testid="offline-audio">
       <div className="offline-audio__head">
         <span className="offline-audio__icon" aria-hidden="true">{ready ? '✓' : '🔊'}</span>
         <div>
-          <h2 id="offline-audio-title">ხმოვანი მითითებები ოფლაინისთვის</h2>
+          <h2 id="offline-audio-title">ხმოვანი ინსტრუქციები</h2>
+          <p className="offline-audio__meta">
+            WAV · {status.total} ფაილი · ~{OFFLINE_AUDIO_APPROX_MB} MB · ოფლაინ გამოსაყენებლად
+          </p>
           {ready ? (
             <p className="offline-audio__status" role="status">
               მზადაა — ყველა ხმოვანი მითითება ({status.total}) შენახულია ამ მოწყობილობაზე და ინტერნეტის გარეშეც გაისმება.
@@ -100,7 +123,15 @@ export function OfflineAudioCard() {
               როგორც ჩანს, მობილურ ინტერნეტს იყენებ — ჩამოტვირთვა დაახლოებით {OFFLINE_AUDIO_APPROX_MB} MB-ია.
             </p>
           )}
+          {busy && (
+            <div className="offline-audio__progress" aria-live="polite">
+              <div className="offline-audio__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? 0}>
+                <span style={{ width: `${percent ?? 0}%` }} />
+              </div>
+            </div>
+          )}
           <button type="button" className="offline-audio__button" disabled={busy} onClick={() => void download()}>
+            <span aria-hidden="true">⬇</span>{' '}
             {busy && progress
               ? `იტვირთება… ${progress.done}/${progress.total}`
               : `ჩამოტვირთვა ოფლაინისთვის (~${OFFLINE_AUDIO_APPROX_MB} MB)`}

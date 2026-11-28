@@ -31,13 +31,41 @@ function errorText(error: unknown): string {
   return 'რუკის ჩამოტვირთვა ვერ დასრულდა. სცადე თავიდან.'
 }
 
+type Props = {
+  /**
+   * Instead of rendering nothing, explain clearly when the map cannot be downloaded
+   * here (no tile host configured yet, or no offline storage in this browser).
+   */
+  showUnavailable?: boolean
+}
+
+function UnavailableMap({ reason }: { reason: 'not-configured' | 'unsupported' }) {
+  return (
+    <section className="offline-map is-unavailable" aria-labelledby="offline-map-title" data-testid="offline-map-unavailable">
+      <div className="offline-map__head">
+        <span className="offline-map__icon" aria-hidden="true">🗺️</span>
+        <div>
+          <h2 id="offline-map-title">მარშრუტის რუკა</h2>
+          <p className="offline-map__meta">WebP რუკა · თელავის საგამოცდო ტერიტორია · ~{OFFLINE_MAP_APPROX_MB} MB</p>
+          <p className="offline-map__status" role="status">
+            {reason === 'not-configured'
+              ? 'რუკის ჩამოტვირთვა ჯერ მიუწვდომელია — რუკის სერვერი ჯერ არ არის ჩართული. ინტერნეტის გარეშე მარშრუტი, PIN-ები და GPS მუშაობს, მხოლოდ რუკის ფონი არ გამოჩნდება.'
+              : 'ეს ბრაუზერი რუკის ოფლაინ შენახვას ვერ უჭერს მხარს.'}
+          </p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 /**
- * „რუკა ოფლაინისთვის" — explicit download of the Telavi exam-route map, with
- * progress, pause/resume, verification and removal. Renders nothing until an
- * offline map host is configured. Display + cache only: the map engine, GPS,
- * camera, routes, PINs and audio are not touched.
+ * „მარშრუტის რუკა" — explicit download of the Telavi exam-route map (one map for all
+ * routes), with progress, pause/resume, verification and removal. Without a configured
+ * tile host it renders nothing, or an explicit "not available yet" card when
+ * `showUnavailable` is set. Display + cache only: the map engine, GPS, camera, routes,
+ * PINs and audio are not touched.
  */
-export function OfflineMapCard() {
+export function OfflineMapCard({ showUnavailable = false }: Props = {}) {
   const configured = getOfflineMapSource() !== null
   const { online } = useOnlineStatus()
   const [status, setStatus] = useState<OfflineMapStatus | null>(null)
@@ -60,7 +88,11 @@ export function OfflineMapCard() {
     return () => abortRef.current?.abort()
   }, [configured, refresh])
 
-  if (!configured || !status || status.state === 'not-configured' || status.state === 'unsupported') return null
+  if (!configured || status?.state === 'not-configured') {
+    return showUnavailable ? <UnavailableMap reason="not-configured" /> : null
+  }
+  if (status?.state === 'unsupported') return showUnavailable ? <UnavailableMap reason="unsupported" /> : null
+  if (!status) return null
 
   async function download() {
     const controller = new AbortController()
@@ -114,9 +146,12 @@ export function OfflineMapCard() {
   return (
     <section className={`offline-map${ready ? ' is-ready' : ''}`} aria-labelledby="offline-map-title" data-testid="offline-map">
       <div className="offline-map__head">
-        <span className="offline-map__icon" aria-hidden="true">{ready ? '✓' : '🗺'}</span>
+        <span className="offline-map__icon" aria-hidden="true">{ready ? '✓' : '🗺️'}</span>
         <div>
-          <h2 id="offline-map-title">რუკა ოფლაინისთვის</h2>
+          <h2 id="offline-map-title">მარშრუტის რუკა</h2>
+          <p className="offline-map__meta">
+            WebP რუკა · {status.total} ფრაგმენტი · ~{mb(totalBytes)} MB · ოფლაინ გამოსაყენებლად
+          </p>
           {ready ? (
             <p className="offline-map__status" role="status">
               მზადაა — თელავის საგამოცდო მარშრუტების რუკა ({status.total} ფრაგმენტი, {mb(status.totalBytes)} MB) შემოწმებულია და
@@ -157,7 +192,7 @@ export function OfflineMapCard() {
             <p className="offline-map__note">როგორც ჩანს, მობილურ ინტერნეტს იყენებ — სასურველია Wi-Fi (დაახლოებით {mb(totalBytes)} MB).</p>
           )}
           <button type="button" className="offline-map__button" disabled={busy !== null} onClick={() => void download()}>
-            {partial ? 'ჩამოტვირთვის გაგრძელება' : `ჩამოტვირთვა (~${mb(totalBytes)} MB)`}
+            <span aria-hidden="true">⬇</span> {partial ? 'ჩამოტვირთვის გაგრძელება' : `ჩამოტვირთვა (~${mb(totalBytes)} MB)`}
           </button>
         </>
       )}

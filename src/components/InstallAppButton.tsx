@@ -2,7 +2,11 @@ import { useState } from 'react'
 import { usePwaInstall } from '@/lib/pwa-install'
 import '@/styles/install-app.css'
 
-type Props = { className?: string }
+type Props = {
+  className?: string
+  /** Limit where this button appears (e.g. iPhone/iPad only where an Android block exists). */
+  platforms?: ReadonlyArray<'android' | 'ios'>
+}
 
 const PWA_NOTE = 'ეს არის PWA ვებ-აპის ინსტალაცია — არა Play Store-ის ან App Store-ის ოფიციალური აპლიკაცია.'
 
@@ -12,8 +16,11 @@ const PWA_NOTE = 'ეს არის PWA ვებ-აპის ინსტა
  * step-by-step instructions on iPhone / iPad (Share → Add to Home Screen).
  * Desktop and laptop browsers never see it.
  */
-export function InstallAppButton({ className = '' }: Props) {
-  const { canPrompt, showIosInstructions, promptInstall } = usePwaInstall()
+export function InstallAppButton({ className = '', platforms = ['android', 'ios'] }: Props) {
+  const state = usePwaInstall()
+  const canPrompt = state.canPrompt && platforms.includes('android')
+  const showIosInstructions = state.showIosInstructions && platforms.includes('ios')
+  const { promptInstall } = state
   const [iosOpen, setIosOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
