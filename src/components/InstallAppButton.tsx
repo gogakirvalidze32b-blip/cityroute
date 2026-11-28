@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { usePwaInstall } from '@/lib/pwa-install'
+import { IOS_INSTALL_STEPS, PWA_NOTE } from '@/lib/pwa-install-steps'
 import '@/styles/install-app.css'
 
 type Props = {
@@ -8,7 +9,6 @@ type Props = {
   platforms?: ReadonlyArray<'android' | 'ios'>
 }
 
-const PWA_NOTE = 'ეს არის PWA ვებ-აპის ინსტალაცია — არა Play Store-ის ან App Store-ის ოფიციალური აპლიკაცია.'
 
 /**
  * „📲 CityRoute-ის ინსტალაცია" — mobile devices only, and only while the app is not
@@ -60,17 +60,9 @@ export function InstallAppButton({ className = '', platforms = ['android', 'ios'
           >
             <h2 id="install-app-ios-title">CityRoute-ის ინსტალაცია iPhone / iPad-ზე</h2>
             <ol className="install-app__steps">
-              <li>გახსენი ეს გვერდი <strong>Safari</strong>-ში.</li>
-              <li>
-                დააჭირე <strong>Share</strong> (გაზიარების) ღილაკს <span aria-hidden="true">(⬆ ყუთი ისრით)</span> —
-                iPhone-ზე ეკრანის ქვემოთ, iPad-ზე ზემოთ.
-              </li>
-              <li>
-                აირჩიე <strong>„Add to Home Screen“</strong> (მთავარ ეკრანზე დამატება).
-              </li>
-              <li>
-                დააჭირე <strong>„Add“</strong> — CityRoute გამოჩნდება მთავარ ეკრანზე.
-              </li>
+              {IOS_INSTALL_STEPS.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
             </ol>
             <p className="install-app__note">{PWA_NOTE}</p>
             <p className="install-app__note">

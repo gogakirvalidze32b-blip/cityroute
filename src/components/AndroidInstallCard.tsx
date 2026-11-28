@@ -1,26 +1,8 @@
 import { useState } from 'react'
-import { usePwaInstall, waitForInstallPrompt, type AndroidBrowser } from '@/lib/pwa-install'
+import { usePwaInstall, waitForInstallPrompt } from '@/lib/pwa-install'
+import { ANDROID_BROWSER_NAME, ANDROID_INSTALL_STEPS } from '@/lib/pwa-install-steps'
 import '@/styles/install-app.css'
 import '@/styles/android-install.css'
-
-/** Short manual steps, shown only when the browser offers no direct install prompt. */
-const STEPS: Record<AndroidBrowser, [string, string]> = {
-  chrome: ['გახსენი Chrome-ის მენიუ ⋮ (ზედა მარჯვნივ).', 'აირჩიე „აპის ინსტალაცია“ / „Add to Home screen“ და დაადასტურე.'],
-  samsung: ['გახსენი Samsung Internet-ის მენიუ ≡ (ქვემოთ).', 'აირჩიე „Add page to“ → „Home screen“ და დაადასტურე.'],
-  edge: ['გახსენი Edge-ის მენიუ ⋯ (ქვემოთ).', 'აირჩიე „Add to phone“ / „Install app“ და დაადასტურე.'],
-  firefox: ['გახსენი Firefox-ის მენიუ ⋮.', 'აირჩიე „Install“ / „Add to Home screen“ და დაადასტურე.'],
-  opera: ['გახსენი Opera-ს მენიუ ⋮.', 'აირჩიე „Add to… → Home screen“ და დაადასტურე.'],
-  other: ['ეს ბრაუზერი პირდაპირ ინსტალაციას ვერ უჭერს მხარს.', 'გახსენი გვერდი Google Chrome-ში და მენიუში ⋮ აირჩიე „აპის ინსტალაცია“.'],
-}
-
-const BROWSER_NAME: Record<AndroidBrowser, string> = {
-  chrome: 'Chrome',
-  samsung: 'Samsung Internet',
-  edge: 'Edge',
-  firefox: 'Firefox',
-  opera: 'Opera',
-  other: 'ამ ბრაუზერში',
-}
 
 /** How long a tap waits for Chrome's late `beforeinstallprompt` before showing the steps. */
 const PROMPT_WAIT_MS = 2500
@@ -75,9 +57,9 @@ export function AndroidInstallCard() {
             aria-labelledby="android-install-steps-title"
             onClick={(event) => event.stopPropagation()}
           >
-            <h2 id="android-install-steps-title">CityRoute-ის ინსტალაცია — {BROWSER_NAME[androidBrowser]}</h2>
+            <h2 id="android-install-steps-title">CityRoute-ის ინსტალაცია — {ANDROID_BROWSER_NAME[androidBrowser]}</h2>
             <ol className="install-app__steps">
-              {STEPS[androidBrowser].map((step) => (
+              {ANDROID_INSTALL_STEPS[androidBrowser].map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>

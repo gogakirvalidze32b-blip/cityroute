@@ -14,6 +14,7 @@ import { DrivingSchoolRegistrationPage } from '@/pages/DrivingSchoolRegistration
 import { PaymentReturnPage } from '@/pages/PaymentReturnPage'
 import { PrivacyPolicyPage } from '@/pages/PrivacyPolicyPage'
 import { PricingPage } from '@/pages/PricingPage'
+import { InstallPage } from '@/pages/InstallPage'
 import { PublicInfoPage } from '@/pages/PublicInfoPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { RoutePage } from '@/pages/RoutePage'
@@ -44,6 +45,7 @@ function ProductionRoutes() {
       <Route path="/about" element={<PublicInfoPage page="about" />} />
       <Route path="/contact" element={<PublicInfoPage page="contact" />} />
       <Route path="/pricing" element={<PricingPage />} />
+      <Route path="/install" element={<InstallPage />} />
       <Route path="/terms" element={<PublicInfoPage page="terms" />} />
       <Route path="/cancellation-refunds" element={<PublicInfoPage page="cancellation-refunds" />} />
       <Route path="/support" element={<AdminOnlyAccountRedirect><SupportChatPage /></AdminOnlyAccountRedirect>} />
