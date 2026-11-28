@@ -3,6 +3,9 @@ import { useState } from 'react'
 
 import { AppBrand } from '@/components/AppBrand'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
+import { InstallAppButton } from '@/components/InstallAppButton'
+import { OfflineAudioCard } from '@/components/OfflineAudioCard'
+import { OfflineMapCard } from '@/components/OfflineMapCard'
 import { useAuth } from '@/context/AuthContext'
 import { SupportButton } from '@/components/support/SupportLinks'
 
@@ -104,6 +107,9 @@ export function HomePage() {
         ))}
       </div>
 
+      <OfflineAudioCard />
+      <OfflineMapCard />
+
       <footer className="home-footer">
         {onTrial && profile && <p className="home-trial">{accessLabel(profile)}</p>}
         {onTrial && (
@@ -131,6 +137,7 @@ export function HomePage() {
           {routeSourceLabel(source)}
         </p>
         <SupportButton />
+        <InstallAppButton />
         {signOutError && <p role="alert">{signOutError}</p>}
         <button type="button" className="home-signout" onClick={() => void handleSignOut()}>
           გასვლა

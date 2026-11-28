@@ -4,6 +4,7 @@ import { safeNextPath } from '@/lib/auth-redirect'
 import { ADMIN_HOME_PATH, isAdminOnlyAccount } from '@/lib/admin-account'
 import { AppBrand } from '@/components/AppBrand'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
+import { InstallAppButton } from '@/components/InstallAppButton'
 import { useAuth } from '@/context/AuthContext'
 import './login-v2.css'
 
@@ -102,7 +103,7 @@ export function LoginView({
       const err = await Promise.race([signInPromise, timeoutPromise])
       
       console.log('📝 LoginPage: signIn result:', err || 'success')
-      setError(err)
+      setError(friendlyNetworkError(err))
     } catch (err) {
       console.error('📝 LoginPage: Unexpected error:', err)
       setError('შეცდომა დაფიქსირდა. გთხოვთ სცადოთ თავიდან.')
@@ -225,11 +226,22 @@ export function LoginView({
           <p className="login-v2__register">
             ანგარიში არ გაქვს? <Link to="/register">რეგისტრაცია</Link>
           </p>
+          <InstallAppButton />
         </div>
       </div>
       <TermsFooterLink className="login-v2__terms" />
     </div>
   )
+}
+
+/** Display only: replace raw browser network errors with a clear offline message. */
+export function friendlyNetworkError(err: string | null): string | null {
+  if (!err) return err
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+  if (offline || /failed to fetch|networkerror|network request failed|load failed/i.test(err)) {
+    return 'ინტერნეტთან კავშირი არ არის. შესვლისთვის საჭიროა ინტერნეტი — შეამოწმე კავშირი და სცადე თავიდან.'
+  }
+  return err
 }
 
 const FEATURES = [

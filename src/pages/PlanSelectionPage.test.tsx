@@ -361,6 +361,30 @@ describe('Premium package selection', () => {
     await waitFor(() => expect(state.refreshProfile).toHaveBeenCalledOnce())
   })
 
+  it('explains a blocked session check as a missing connection when offline (display only)', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    state.auth = {
+      user: { id: 'user-1' },
+      loading: false,
+      hasAccess: false,
+      needsPlanSelection: false,
+      deviceBlocked: 'სესიის აქტივობის განახლება ვერ მოხერხდა. წვდომა დროებით შეზღუდულია.',
+      entitlementStatusUnavailable: false,
+      entitlement: null,
+      profile: null,
+    }
+    render(
+      <MemoryRouter initialEntries={['/plans']}>
+        <Routes>
+          <Route path="/plans" element={<PlanSelectionPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(/ინტერნეტთან კავშირი არ არის — სესიის შემოწმება ვერ ხერხდება/)).toBeTruthy()
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('სესიის აქტივობის განახლება ვერ მოხერხდა')
+    vi.restoreAllMocks()
+  })
+
   it('returns an active lifetime legacy subscription to the routes page', () => {
     state.auth = {
       user: { id: 'user-1' },

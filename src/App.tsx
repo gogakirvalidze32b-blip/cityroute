@@ -4,6 +4,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import { PlanGate } from '@/components/PlanGate'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AdminOnlyAccountRedirect } from '@/components/AdminOnlyAccountRedirect'
+import { ConnectionStatusBanner } from '@/components/ConnectionStatusBanner'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
@@ -86,6 +87,7 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ConnectionStatusBanner />
       <AppContent />
     </BrowserRouter>
   )

@@ -1,0 +1,42 @@
+/* „რუკა ოფლაინისთვის" card on Home (PWA Stage 4C). Matches the offline-audio card. */
+.offline-map {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 14px;
+  color: inherit;
+  background: rgba(127, 140, 160, .1);
+  border: 1px solid rgba(250, 204, 21, .45);
+  border-radius: 14px;
+}
+.offline-map.is-ready { border-color: rgba(69, 224, 204, .55); }
+.offline-map__head { display: flex; gap: 10px; align-items: flex-start; }
+.offline-map__icon {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px;
+  background: rgba(250, 204, 21, .18); border-radius: 10px; font-size: 16px;
+}
+.offline-map.is-ready .offline-map__icon { color: #06212e; background: #45e0cc; font-weight: 800; }
+.offline-map h2 { margin: 0 0 4px; font-size: 15px; }
+.offline-map__status { margin: 0; font-size: 13px; line-height: 1.45; opacity: .9; }
+.offline-map__note { margin: 0; font-size: 12px; line-height: 1.45; opacity: .8; }
+.offline-map__warning {
+  margin: 0; padding: 8px 10px; color: #fde7c2; background: rgba(156, 42, 51, .22);
+  border-radius: 8px; font-size: 12px; line-height: 1.45;
+}
+.offline-map__progress { display: grid; gap: 4px; font-size: 12px; }
+.offline-map__bar { height: 8px; overflow: hidden; background: rgba(127, 140, 160, .3); border-radius: 999px; }
+.offline-map__bar span { display: block; height: 100%; background: #45e0cc; transition: width .2s; }
+.offline-map__button {
+  min-height: 44px; padding: 10px 14px; color: #06212e; background: #45e0cc;
+  border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.offline-map__button:disabled { opacity: .7; cursor: progress; }
+.offline-map__secondary {
+  justify-self: start; min-height: 36px; padding: 6px 14px; color: inherit; background: transparent;
+  border: 1px solid rgba(127, 140, 160, .6); border-radius: 10px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.offline-map__actions { display: flex; flex-wrap: wrap; gap: 14px; }
+.offline-map__link {
+  padding: 0; color: inherit; background: none; border: 0;
+  font: inherit; font-size: 12px; text-decoration: underline; opacity: .75; cursor: pointer;
+}

@@ -1306,9 +1306,10 @@ describe('AuthContext – tab refocus', () => {
       expect(h.signOutOptions).toBeNull()
     })
 
-    it('keeps access through a short network outage and denies it once the grace period is exceeded', async () => {
+    it('without an offline snapshot: keeps access through a short outage and denies it after the grace period', async () => {
       render(<AuthProvider><Gate /></AuthProvider>)
       await load()
+      localStorage.removeItem('cityroute-offline-auth-v1')
 
       vi.spyOn(console, 'warn').mockImplementation(() => {})
       h.activeSessionError = { message: 'TypeError: Failed to fetch' }
@@ -1509,4 +1510,141 @@ describe('AuthContext – tab refocus', () => {
       expect(screen.getByText('Protected page')).toBeTruthy()
       expect(server.isActive('session-B')).toBe(false)
     })
-  })})
+
+    describe('24 h offline sign-in grace', () => {
+      const SNAPSHOT_KEY = 'cityroute-offline-auth-v1'
+      const goOffline = () => {
+        const offline = { message: 'TypeError: Failed to fetch' }
+        h.activeSessionError = offline
+        h.presenceError = offline
+        h.heartbeatError = offline
+        h.sessionError = offline
+        h.entitlementError = offline
+        h.profileFetch = async () => ({ data: null, error: offline })
+      }
+      const goOnline = () => {
+        h.activeSessionError = null
+        h.presenceError = null
+        h.heartbeatError = null
+        h.sessionError = null
+        h.entitlementError = null
+        h.profileFetch = async () => ({ data: profile('u1'), error: null })
+      }
+
+      it('stores the snapshot only after a fully successful online check', async () => {
+        render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        expect(text()).toBe('access:u1')
+        const snapshot = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) ?? 'null')
+        expect(snapshot).toMatchObject({ version: 1, userId: 'u1', profile: { id: 'u1' } })
+        expect(snapshot.entitlement).toMatchObject({ accessActive: true })
+      })
+
+      it('keeps access offline past the 90 s grace with a valid snapshot, and re-verifies when the network returns', async () => {
+        render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        vi.spyOn(console, 'warn').mockImplementation(() => {})
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        goOffline()
+        await elapse(5 * 60_000)
+        expect(text()).toBe('access:u1')
+        expect(h.signOutOptions).toBeNull()
+
+        goOnline()
+        h.flow.length = 0
+        await act(async () => {
+          window.dispatchEvent(new Event('online'))
+          await vi.advanceTimersByTimeAsync(200)
+        })
+        expect(h.flow).toContain('activate')
+        expect(text()).toBe('access:u1')
+      })
+
+      it('opens offline (cold start) for a user verified on this device less than 24 h ago', async () => {
+        const first = render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        first.unmount()
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        goOffline()
+        render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        expect(text()).toBe('access:u1')
+      })
+
+      it('does not open offline without a snapshot (never verified on this device)', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        goOffline()
+        render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        expect(text()).toContain('noaccess:u1')
+      })
+
+      it('ends offline access 24 h after the last successful check', async () => {
+        h.profileFetch = async () => ({
+          data: { ...profile('u1'), subscription_expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString() },
+          error: null,
+        })
+        render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        vi.spyOn(console, 'warn').mockImplementation(() => {})
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        goOffline()
+        await elapse(23 * 60 * 60_000)
+        expect(text()).toBe('access:u1')
+        await elapse(61 * 60_000)
+        expect(text()).toContain('noaccess:u1')
+        expect(text()).toContain('ოფლაინ წვდომის ვადა ამოიწურა')
+      })
+
+      it('ends offline access at the subscription expiry when that comes first', async () => {
+        h.profileFetch = async () => ({
+          data: { ...profile('u1'), subscription_expires_at: new Date(Date.now() + 3 * 60 * 60_000).toISOString() },
+          error: null,
+        })
+        render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        vi.spyOn(console, 'warn').mockImplementation(() => {})
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        goOffline()
+        await elapse(2 * 60 * 60_000)
+        expect(text()).toBe('access:u1')
+        await elapse(61 * 60_000)
+        expect(text()).toContain('noaccess:u1')
+      })
+
+      it('a server refusal (device blocked) erases the snapshot: no offline access afterwards', async () => {
+        const first = render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        first.unmount()
+        expect(localStorage.getItem(SNAPSHOT_KEY)).not.toBeNull()
+
+        h.sessionResponse = { status: 'blocked', message: 'ამ ანგარიშზე ერთდროულად მაქსიმუმ 1 მოწყობილობა' }
+        const blocked = render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        expect(text()).toContain('noaccess:u1')
+        expect(localStorage.getItem(SNAPSHOT_KEY)).toBeNull()
+        blocked.unmount()
+
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        goOffline()
+        render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        expect(text()).toContain('noaccess:u1')
+      })
+
+      it('a revoked session erases the snapshot', async () => {
+        render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        expect(localStorage.getItem(SNAPSHOT_KEY)).not.toBeNull()
+        h.presenceResponse = { status: 'revoked' }
+        await elapse(30_000)
+        expect(localStorage.getItem(SNAPSHOT_KEY)).toBeNull()
+      })
+
+      it('inactive entitlement is never stored for offline use', async () => {
+        h.entitlementResponse = { ...(h.entitlementResponse as object), access_active: false, entitlement: 'inactive' }
+        render(<AuthProvider><Gate /></AuthProvider>)
+        await load()
+        expect(localStorage.getItem(SNAPSHOT_KEY)).toBeNull()
+      })
+    })  })})

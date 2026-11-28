@@ -19,24 +19,28 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/*.png'],
+      // PWA icons in public/icons (PNG 192/512, maskable 512, Apple touch 180) + the SVG favicon.
+      includeAssets: ['favicon.svg', 'icons/*.png'],
       manifest: {
+        id: '/',
         name: 'CityRoute',
         short_name: 'CityRoute',
         description: 'საგამოცდო მარშრუტები ინსტრუქტორებისთვის',
         theme_color: '#0f766e',
         background_color: '#0f172a',
         display: 'standalone',
-        orientation: 'portrait',
+        // `any`: portrait phones AND landscape Android car head units (the layout already adapts).
+        orientation: 'any',
         lang: 'ka',
+        dir: 'ltr',
         start_url: '/',
+        scope: '/',
+        categories: ['navigation', 'education', 'travel'],
         icons: [
-          {
-            src: '/favicon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any',
-          },
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
       workbox: {
@@ -44,6 +48,25 @@ export default defineConfig({
         // Exclude route preview photos from precache (loaded on-demand from network)
         globPatterns: ['**/*.{js,css,html,ico,svg,woff2,mp3,wav,aac,json}'],
         runtimeCaching: [
+          // Offline voice instructions (PWA Stage 3) — keep in sync with vite.config.js.
+          {
+            urlPattern: /\/audio\/.+\.(?:wav|mp3|aac)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'cityroute-voice-v1',
+              rangeRequests: true,
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          // Offline map tiles (PWA Stage 4C) — keep in sync with vite.config.js.
+          {
+            urlPattern: /^https?:\/\/[^?#]+\/cityroute-map\/[a-z0-9]+-v\d+\/\d+\/\d+\/\d+\.webp$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'cityroute-map-telavi-v1',
+              cacheableResponse: { headers: { 'x-cityroute-sw-store': 'never' } },
+            },
+          },
           {
             urlPattern: /^https:\/\/.*\.supabase\.co\/rest\/v1\/routes.*/i,
             handler: 'NetworkFirst',
