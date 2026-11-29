@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { SUPPORT_ADDRESS, SUPPORT_EMAIL, SUPPORT_PHONE } from '@/lib/support/constants'
+import { SUPPORT_EMAIL } from '@/lib/support/constants'
 import '@/styles/public-information.css'
 
 const PUBLIC_LINKS = [
@@ -22,9 +22,8 @@ export function PublicSiteFooter({ className = '' }: Props) {
       <div className="public-site-footer__inner">
         <div className="public-site-footer__contact">
           <strong>CityRoute</strong>
-          <a href={`tel:${SUPPORT_PHONE.replace(/\s/g, '')}`}>{SUPPORT_PHONE}</a>
+          {/* Phone and address are shown only on the Contact page. */}
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
-          <address>{SUPPORT_ADDRESS}</address>
         </div>
         <nav className="public-site-footer__links" aria-label="საჯარო გვერდები">
           {PUBLIC_LINKS.map((item) => (

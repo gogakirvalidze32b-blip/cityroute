@@ -47,7 +47,7 @@ export function DemoPreviewPage() {
         </div>
 
         <footer className="home-footer">
-          <p className="home-trial">⏱️ საცდელი: 11 საათი 15 წუთი · პრემიუმ · 99 ₾/თვე</p>
+          <p className="home-trial">⏱️ საცდელი: 11 საათი 15 წუთი · პრემიუმ · 119 ₾/თვე</p>
           <p className="muted home-meta">პრემიუმ · თელავი</p>
           <button type="button" className="home-signout">გასვლა</button>
         </footer>
@@ -183,7 +183,7 @@ export function DemoPreviewPage() {
               justifyContent: 'center'
             }}>
               {[
-                { id: 1, vehicles: 1, label: '1 მანქანა', price: 99, perVehicle: 99, discount: 0 },
+                { id: 1, vehicles: 1, label: '1 მანქანა', price: 119, perVehicle: 119, discount: 0 },
                 { id: 2, vehicles: 2, label: '2 მანქანა', price: 180, perVehicle: 90, discount: 10 },
                 { id: 3, vehicles: 3, label: '3 მანქანა', price: 250, perVehicle: 83, discount: 15 },
               ].map((pkg) => {
@@ -276,10 +276,10 @@ export function DemoPreviewPage() {
               }}
               onClick={() => {
                 // TODO: Direct payment - show card entry form
-                alert(`💳 გადახდის ფორმა\n\nთანხა: ${selectedPackage === 1 ? 99 : selectedPackage === 2 ? 180 : 250} ₾/თვე\nპაკეტი: ${selectedPackage} მანქანა\n\n🏗️ ბარათის მონაცემების შეყვანის ფორმა მალე დაემატება`)
+                alert(`💳 გადახდის ფორმა\n\nთანხა: ${selectedPackage === 1 ? 119 : selectedPackage === 2 ? 180 : 250} ₾/თვე\nპაკეტი: ${selectedPackage} მანქანა\n\n🏗️ ბარათის მონაცემების შეყვანის ფორმა მალე დაემატება`)
               }}
             >
-              💳 გადახდა - {selectedPackage === 1 ? 99 : selectedPackage === 2 ? 180 : 250} ₾/თვე
+              💳 გადახდა - {selectedPackage === 1 ? 119 : selectedPackage === 2 ? 180 : 250} ₾/თვე
             </button>
 
             <div style={{ 
@@ -315,7 +315,7 @@ export function DemoPreviewPage() {
               fontSize: '1.05rem',
               fontWeight: 600
             }}>
-              {selectedPackage === 1 ? 99 : selectedPackage === 2 ? 180 : 250} ₾/თვე · {selectedPackage} მანქანა
+              {selectedPackage === 1 ? 119 : selectedPackage === 2 ? 180 : 250} ₾/თვე · {selectedPackage} მანქანა
             </p>
 
             <div style={{

@@ -14,7 +14,7 @@ export const SUBSCRIPTION_PLANS: PlanDefinition[] = [
     id: 'premium',
     name: 'პრემიუმ',
     tagline: 'სრული ფუნქციონალი',
-    pricePerDevice: 99,
+    pricePerDevice: 119,
     highlights: [
       'GPS ხმოვანი მარშრუტი',
       'Live რუკა მძღოლობისას',
@@ -43,7 +43,8 @@ export function planName(plan: SubscriptionPlan): string {
 }
 
 export function calculatePrice(plan: SubscriptionPlan, deviceSlots: number): number {
-  // Premium pricing: 1 device = 99₾, 2 devices = 179₾ (max 2 devices)
-  if (deviceSlots === 2) return 179
-  return 99
+  // Premium pricing: 1 device = 119₾, 2 devices = 199₾ (max 2 devices).
+  // The charged amount always comes from the device_slot_packages catalog (migration 041).
+  if (deviceSlots === 2) return 199
+  return 119
 }

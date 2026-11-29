@@ -102,11 +102,12 @@ describe('/install page', () => {
     expect(screen.getByText(/უკვე დაინსტალირებულია/)).toBeInTheDocument()
   })
 
-  it('desktop: no install button, tells to open the link on a phone', () => {
+  it('desktop: no install button, says where installation works, no cityroute.ge/install text', () => {
     setDevice(UA.windows, 0)
     renderPage()
     expect(screen.queryByRole('button', { name: /აპის ინსტალაცია/ })).toBeNull()
-    expect(screen.getByText(/გახსენი ეს ბმული/)).toHaveTextContent('/install')
+    expect(screen.getByText(/ინსტალაცია ხელმისაწვდომია Android ტელეფონებზე/)).toBeInTheDocument()
+    expect(screen.queryByText(/\/install/)).toBeNull()
   })
 
   it('share: copies the /install link when the system share sheet is unavailable', async () => {

@@ -1,6 +1,6 @@
 // Driving-school (ავტოსკოლა) packages — isolated from individual Premium.
 // Never reads or writes device_slot_packages, profiles.device_slots or the BOG
-// payment endpoints; those belong only to the 1-car 99 ₾ / 2-car 179 ₾ flow.
+// payment endpoints; those belong only to the 1-car 119 ₾ / 2-car 199 ₾ flow.
 import { getSupabase } from '@/lib/supabase'
 
 export const DRIVING_SCHOOL_CAR_COUNTS = [5, 10] as const

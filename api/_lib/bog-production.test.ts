@@ -852,17 +852,17 @@ describe('BOG device package catalog lookup', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('falls back to legacy 99/179 GEL only when the catalog table is missing, and logs it', () => {
+  it('falls back to the current 119/199 GEL prices only when the catalog table is missing, and logs it', () => {
     const warn = vi.fn()
     expect(resolveDeviceSlotPackage(1, { data: null, error: missingTable }, warn))
-      .toEqual({ deviceSlots: 1, priceAmount: 99 })
+      .toEqual({ deviceSlots: 1, priceAmount: 119 })
     expect(resolveDeviceSlotPackage(2, { data: null, error: missingFromSchemaCache }, warn))
-      .toEqual({ deviceSlots: 2, priceAmount: 179 })
+      .toEqual({ deviceSlots: 2, priceAmount: 199 })
     expect(resolveDeviceSlotPackage(3, { data: null, error: missingTable }, warn)).toBeNull()
     expect(warn).toHaveBeenCalledTimes(3)
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('device_slot_packages table is missing'),
-      expect.objectContaining({ deviceSlots: 1, priceAmount: 99, errorCode: '42P01' }),
+      expect.objectContaining({ deviceSlots: 1, priceAmount: 119, errorCode: '42P01' }),
     )
   })
 
@@ -878,14 +878,14 @@ describe('BOG device package catalog lookup', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('starts a 99 GEL order through the fallback while migration 029 is not applied', async () => {
+  it('starts a 119 GEL order through the fallback while migration 029 is not applied', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     const { response, createOrder, insertTransaction } = initializeWith(1, async (slots) =>
       resolveDeviceSlotPackage(slots, { data: null, error: missingTable }),
     )
     const result = await response
     expect(result.status, await result.clone().text()).toBe(200)
-    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ amount: 99, deviceSlots: 1 }))
+    expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ amount: 119, deviceSlots: 1 }))
     expect(insertTransaction).not.toHaveBeenCalled()
     expect(info.mock.calls.map(([, event]) => event)).toContainEqual(expect.objectContaining({
       stage: 'db.package_catalog',

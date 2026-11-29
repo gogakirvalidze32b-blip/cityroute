@@ -4,7 +4,7 @@ import { PublicPageLayout } from '@/components/PublicPageLayout'
 import { SUPPORT_ADDRESS, SUPPORT_EMAIL, SUPPORT_PHONE } from '@/lib/support/constants'
 
 /** Phone in the Terms' contact section (section 9). */
-export const TERMS_CONTACT_PHONE = '579 15 59 75'
+export const TERMS_CONTACT_PHONE = SUPPORT_PHONE
 
 export type PublicInfoPageKey ='about' | 'contact' | 'terms' | 'cancellation-refunds'
 

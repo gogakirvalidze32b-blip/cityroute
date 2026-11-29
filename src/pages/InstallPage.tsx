@@ -111,8 +111,7 @@ export function InstallPage() {
 
         {view === 'desktop' && (
           <p className="install-page__state" role="status">
-            ინსტალაცია ხელმისაწვდომია Android ტელეფონებზე, Android მონიტორებზე და iPhone / iPad-ზე. გახსენი ეს ბმული
-            ტელეფონზე: <strong>{link.replace(/^https?:\/\//, '')}</strong>
+            ინსტალაცია ხელმისაწვდომია Android ტელეფონებზე, Android მონიტორებზე და iPhone / iPad-ზე.
           </p>
         )}
 

@@ -60,7 +60,7 @@ describe('public information routes', () => {
     render(<App />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('მიმდინარე პაკეტების ჩატვირთვა ვერ მოხერხდა')
-    expect(screen.queryByText(/99 ₾|179 ₾/)).toBeNull()
+    expect(screen.queryByText(/99 ₾|179 ₾|119 ₾|199 ₾/)).toBeNull()
   })
 
   it('provides clickable support phone and email on the public contact page', async () => {
@@ -68,15 +68,30 @@ describe('public information routes', () => {
     render(<App />)
 
     await screen.findByRole('heading', { name: 'კონტაქტი' })
-    expect(screen.getAllByRole('link', { name: '597 595 9575' })).toHaveLength(2)
-    expect(screen.getAllByRole('link', { name: '597 595 9575' }).every(
-      (link) => link.getAttribute('href') === 'tel:5975959575',
-    )).toBe(true)
+    // Phone and address appear only in the Contact page body (not in the footer).
+    expect(screen.getAllByRole('link', { name: '579 15 59 75' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: '579 15 59 75' })).toHaveAttribute('href', 'tel:579155975')
+    expect(screen.queryByRole('link', { name: '597 595 9575' })).toBeNull()
+    // The email stays in the footer as well.
     expect(screen.getAllByRole('link', { name: 'support@cityroute.ge' })).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: 'support@cityroute.ge' }).every(
       (link) => link.getAttribute('href') === 'mailto:support@cityroute.ge',
     )).toBe(true)
+    expect(screen.getAllByText(/ქ\. თბილისი, ლილოს დასახლება/)).toHaveLength(1)
     expect(screen.getByText('მისამართი: ქ. თბილისი, ლილოს დასახლება')).toBeTruthy()
+  })
+
+  it('keeps only the email in the public footer (no phone, no address) on other pages', async () => {
+    window.history.replaceState({}, '', '/pricing')
+    render(<App />)
+
+    await screen.findByRole('heading', { name: 'ფასები და პაკეტები' })
+    const footer = document.querySelector('.public-site-footer') as HTMLElement
+    expect(footer).toBeTruthy()
+    expect(footer).toHaveTextContent('support@cityroute.ge')
+    expect(footer).not.toHaveTextContent(/579 15 59 75|597 595 9575/)
+    expect(footer).not.toHaveTextContent(/ლილოს დასახლება/)
+    expect(footer.querySelector('a[href^="tel:"]')).toBeNull()
   })
 
   it('renders the nine numbered terms sections and links to live pricing and privacy details', async () => {

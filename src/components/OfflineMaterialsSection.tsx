@@ -19,7 +19,7 @@ export function OfflineMaterialsSection({ routes = [] }: { routes?: OfflineRoute
         <span className="offline-materials__badge" aria-hidden="true">📦</span>
         <span className="offline-materials__titles">
           <strong id="offline-materials-title">ოფლაინ მასალები</strong>
-          <span>აპის ინსტალაცია და ოთხივე მარშრუტის ჩამოტვირთვა ინტერნეტის გარეშე გამოსაყენებლად.</span>
+          <span>აპის ინსტალაცია, ოთხივე მარშრუტი და ხმოვანი მითითებები ინტერნეტის გარეშე გამოსაყენებლად.</span>
         </span>
         <span className="offline-materials__chevron" aria-hidden="true">▾</span>
       </summary>

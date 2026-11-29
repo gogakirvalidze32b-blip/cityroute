@@ -5,6 +5,7 @@ import { isAdminOnlyAccount } from '@/lib/admin-account'
 import { ChatThread } from '@/components/support/ChatThread'
 import { Composer } from '@/components/support/Composer'
 import { DrivingSchoolsAdminPanel } from '@/components/admin/DrivingSchoolsAdminPanel'
+import { PremiumAdminPanel } from '@/components/admin/PremiumAdminPanel'
 import { useAuth } from '@/context/AuthContext'
 import {
   adminListDeviceSessions,
@@ -139,20 +140,24 @@ function AdminSignOutButton() {
   )
 }
 
-type AdminSection = 'chat' | 'schools'
+type AdminSection = 'chat' | 'schools' | 'premium'
+
+function sectionFromParam(value: string | null): AdminSection {
+  return value === 'schools' || value === 'premium' ? value : 'chat'
+}
 
 // Tabs inside the same /support-admin page. ?tab=schools selects Driving
-// Schools; no tab param = Support Chat (unchanged). Other params such as the
-// conversation ?c= are kept when switching tabs.
+// Schools, ?tab=premium the Premium extension; no tab param = Support Chat
+// (unchanged). Other params such as the conversation ?c= are kept when switching tabs.
 function AdminSections({ showSignOut }: { showSignOut: boolean }) {
   const [params, setParams] = useSearchParams()
-  const section: AdminSection = params.get('tab') === 'schools' ? 'schools' : 'chat'
+  const section = sectionFromParam(params.get('tab'))
 
   function selectSection(next: AdminSection) {
     if (next === section) return
     const nextParams = new URLSearchParams(params)
-    if (next === 'schools') nextParams.set('tab', 'schools')
-    else nextParams.delete('tab')
+    if (next === 'chat') nextParams.delete('tab')
+    else nextParams.set('tab', next)
     setParams(nextParams, { replace: false })
   }
 
@@ -165,9 +170,12 @@ function AdminSections({ showSignOut }: { showSignOut: boolean }) {
         <button type="button" role="tab" aria-selected={section === 'schools'} className={section === 'schools' ? 'is-active' : ''} onClick={() => selectSection('schools')}>
           ავტოსკოლები
         </button>
+        <button type="button" role="tab" aria-selected={section === 'premium'} className={section === 'premium' ? 'is-active' : ''} onClick={() => selectSection('premium')}>
+          Premium
+        </button>
         {showSignOut && <AdminSignOutButton />}
       </nav>
-      {section === 'schools' ? <DrivingSchoolsAdminPanel /> : <AdminWorkspace />}
+      {section === 'schools' ? <DrivingSchoolsAdminPanel /> : section === 'premium' ? <PremiumAdminPanel /> : <AdminWorkspace />}
     </>
   )
 }
