@@ -1,5 +1,8 @@
 import { OfflineAudioCard } from '@/components/OfflineAudioCard'
+import { OfflineInstallCard } from '@/components/OfflineInstallCard'
 import { OfflineMapCard } from '@/components/OfflineMapCard'
+import { OfflineRoutesCard } from '@/components/OfflineRoutesCard'
+import type { OfflineRouteInput } from '@/lib/offline-routes'
 import '@/styles/offline-audio.css'
 import '@/styles/offline-map.css'
 import '@/styles/offline-materials.css'
@@ -10,11 +13,12 @@ import '@/styles/offline-materials.css'
  * in the app's offline cache, which is what the app reads without internet). One map and
  * one voice set cover every exam route, so there is a single download per material.
  * The map shows an explicit "not available yet" state until its tile host is configured.
+ * Per-route downloads (that route's voice files + version) sit alongside.
  *
  * Collapsed by default so the one-screen routes menu keeps fitting every device; the
  * cards stay mounted (their status checks run) and the page scrolls only while open.
  */
-export function OfflineMaterialsSection() {
+export function OfflineMaterialsSection({ routes = [] }: { routes?: OfflineRouteInput[] }) {
   return (
     <details className="offline-materials" data-testid="offline-materials">
       <summary className="offline-materials__summary">
@@ -28,6 +32,8 @@ export function OfflineMaterialsSection() {
 
       <div className="offline-materials__body" role="group" aria-labelledby="offline-materials-title">
         <div className="offline-materials__grid">
+          <OfflineInstallCard />
+          <OfflineRoutesCard routes={routes} />
           <OfflineMapCard showUnavailable />
           <OfflineAudioCard showUnavailable />
         </div>

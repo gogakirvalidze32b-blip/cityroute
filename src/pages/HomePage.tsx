@@ -110,7 +110,7 @@ export function HomePage() {
         ))}
       </div>
 
-      <OfflineMaterialsSection />
+      <OfflineMaterialsSection routes={visibleRoutes} />
 
       <footer className="home-footer">
         {onTrial && profile && <p className="home-trial">{accessLabel(profile)}</p>}

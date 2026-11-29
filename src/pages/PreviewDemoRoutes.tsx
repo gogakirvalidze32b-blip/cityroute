@@ -66,7 +66,7 @@ function PreviewDemoHomePage() {
       </div>
 
       {/* Same offline materials section as the real routes page. */}
-      <OfflineMaterialsSection />
+      <OfflineMaterialsSection routes={routes} />
 
       <footer className="home-footer">
         <p className="muted home-meta">Demo progress is stored only in this browser.</p>
