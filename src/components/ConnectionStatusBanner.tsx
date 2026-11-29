@@ -3,7 +3,7 @@ import { useOnlineStatus } from '@/lib/online-status'
 import '@/styles/connection-status.css'
 
 /**
- * Small connection notice at the top of every page (PWA Stage 2A).
+ * Small connection notice at the bottom of every page (PWA Stage 2A), above the exam dock.
  * Offline: a persistent, plain-language notice of what still works and what
  * needs the internet. Back online: a short "connection restored" notice.
  * Display only — it never touches access, sessions, GPS, routes, map or audio,

@@ -16,6 +16,8 @@ const BASELINE = JSON.parse(
 ) as MigrationBaseline
 const REPORT = resolve(__dirname, '../../../docs/chainage-migration/PIN_COMPARISON_REPORT.md')
 
+import { intendedTriggerDistance, positionChangeIntended } from './intended-changes'
+
 describe('old vs new comparison report', () => {
   it('every PIN, instruction, audio file, route geometry and speed band is unchanged', () => {
     const current = captureBaseline()
@@ -47,7 +49,10 @@ describe('old vs new comparison report', () => {
         const sameText = next?.instruction_ka === pin.instruction_ka
         const sameAudio = next?.audio_url === pin.audio_url
         const sameRadius = next?.audio_trigger_distance_m === pin.audio_trigger_distance_m
-        if (!samePosition || !sameText || !sameAudio || !sameRadius) differences += 1
+        // Reviewed deliberate changes (intended-changes.ts) are reported but not counted.
+        const positionOk = samePosition || positionChangeIntended(old.slug, pin.sort_order)
+        const radiusOk = sameRadius || next?.audio_trigger_distance_m === intendedTriggerDistance(old.slug, pin.sort_order)
+        if (!positionOk || !sameText || !sameAudio || !radiusOk) differences += 1
         const audioFile = pin.audio_url ? decodeURIComponent(pin.audio_url).split('/').pop() : '—'
         lines.push(
           `| ${pin.sort_order} | ${(entry.chainage_m / 1000).toFixed(3)} | ${entry.lead_m} | ${offsetMeters(entry, pin.lat).toFixed(1)} | ${pin.lat}, ${pin.lng} | ${next?.lat}, ${next?.lng} | ${samePosition ? 'identical' : '**CHANGED**'} | ${sameText ? 'same' : '**CHANGED**'}: ${pin.instruction_ka} | ${sameAudio ? 'same' : '**CHANGED**'}: ${audioFile} | ${sameRadius ? 'same' : '**CHANGED**'} |`,

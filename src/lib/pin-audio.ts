@@ -46,7 +46,8 @@ const ROUTE_CONTEXT_TRIGGER_ORDERS: Readonly<Record<string, number>> = {
 export const ROUTE_3_RELIABLE_SPEAK_ORDERS = new Set([
   6, 7, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27,
 ])
-const ROUTE_4_RELIABLE_SPEAK_ORDERS = new Set([21])
+/** Route 4 PINs that need the wider (20 m) trigger: #21, plus field-missed #7, #11, #27. */
+const ROUTE_4_RELIABLE_SPEAK_ORDERS = new Set([7, 11, 21, 27])
 
 export function pinAudioTriggerDistanceMeters(route: string, sortOrder: number): number {
   if (route === 'route-3' && ROUTE_3_RELIABLE_SPEAK_ORDERS.has(sortOrder)) {

@@ -666,6 +666,53 @@ describe('pure route geometry', () => {
     expect(wrongOccurrence.status).toBe('pin-off-route')
   })
 
+  it('sparse GPS: a forward step that jumps over the PIN window still reaches the PIN (bounded, own occurrence only)', async () => {
+    const { positionAtChainageMeters } = await import('./pure-route-geometry')
+    const pinPosition: LatLng = [41.9, 45.505]
+    const pin = projectPointToRoute(straightRoute, pinPosition)!
+    const previous = makeState(pin.chainageMeters - 15, 1_000)
+    const at = (chainage: number): LatLng => {
+      const p = positionAtChainageMeters(straightRoute, chainage)!
+      return [p[0], p[1]]
+    }
+    const stepTo = (chainage: number) =>
+      matchGpsPosition(straightRoute, { position: at(chainage), accuracyMeters: 3, timestampMs: 3_000 }, previous, {
+        nowMs: 3_000,
+        maxCrossTrackMeters: 20,
+      })
+    const base = { approachWindowMeters: 10, maxGpsToPinMeters: 40, minimumForwardMeters: 1 }
+    // 33 m step: from 15 m before the PIN to 18 m past it — no fix inside ±10 m.
+    const jump = stepTo(pin.chainageMeters + 18)
+    expect(jump.accepted).toBe(true)
+    const legacy = evaluatePinRouteCompletion(straightRoute, pinPosition, jump, previous, { ...base, gpsPosition: at(pin.chainageMeters + 18) })
+    expect(legacy.status).toBe('pin-not-in-approach-window') // old behaviour: PIN stuck "behind"
+    const crossed = evaluatePinRouteCompletion(straightRoute, pinPosition, jump, previous, {
+      ...base,
+      gpsPosition: at(pin.chainageMeters + 18),
+      crossingMaxSpanMeters: 100,
+      crossingPinChainageMeters: pin.chainageMeters,
+    })
+    expect(crossed.ready).toBe(true)
+    expect(crossed.crossedLateMeters).toBeCloseTo(18, 0)
+    // Never on another occurrence of the PIN (its real kilometre is elsewhere).
+    const otherPass = evaluatePinRouteCompletion(straightRoute, pinPosition, jump, previous, {
+      ...base,
+      gpsPosition: at(pin.chainageMeters + 18),
+      crossingMaxSpanMeters: 100,
+      crossingPinChainageMeters: pin.chainageMeters + 500,
+    })
+    expect(otherPass.ready).toBe(false)
+    // A step longer than the allowed span (GPS jump) does not count.
+    const longJump = stepTo(pin.chainageMeters + 120)
+    const tooFar = evaluatePinRouteCompletion(straightRoute, pinPosition, longJump, previous, {
+      ...base,
+      gpsPosition: at(pin.chainageMeters + 120),
+      crossingMaxSpanMeters: 100,
+      crossingPinChainageMeters: pin.chainageMeters,
+    })
+    expect(tooFar.ready).toBe(false)
+  })
+
   it('rejects a stationary drift fix instead of completing the PIN', () => {
     const previous = makeState(400, 1_000)
     const match = matchGpsPosition(

@@ -69,7 +69,22 @@ export interface PinRouteCompletionOptions {
   readonly requireExpectedPinChainage?: boolean
   readonly gpsPosition?: LatLng
   readonly maxGpsToPinMeters?: number
+  /**
+   * Sparse GPS: when one forward step of at most this many metres jumped from
+   * before the PIN's window to past it (no fix ever landed inside the window),
+   * the PIN still counts as reached — late by less than one step — instead of
+   * staying "behind" forever and freezing every later PIN. 0/undefined = off.
+   */
+  readonly crossingMaxSpanMeters?: number
+  /**
+   * The PIN's real kilometre (PIN table). A crossing only counts on that occurrence
+   * of the PIN (±30 m), never on another pass of a road the route drives twice.
+   */
+  readonly crossingPinChainageMeters?: number
 }
+
+/** A crossing counts only within this distance of the PIN's real kilometre. */
+export const PIN_CROSSING_OCCURRENCE_TOLERANCE_M = 30
 
 export const MAX_GPS_PASS_GAP_MS = 60_000
 
@@ -90,6 +105,8 @@ export interface PinRouteCompletionResult {
   readonly ready: boolean
   readonly pinProjection: RouteProjection | null
   readonly fixProjection: RouteProjection | null
+  /** Set when the PIN was reached by a sparse-GPS crossing: metres the fix is past the PIN. */
+  readonly crossedLateMeters?: number
 }
 
 export interface RouteMatchOptions {
@@ -686,7 +703,23 @@ export function evaluatePinRouteCompletion(
   if (!pinProjection || pinProjection.crossTrackMeters > maxPinCrossTrackMeters) {
     return { status: 'pin-off-route', ready: false, pinProjection, fixProjection: match.projection }
   }
+  // Sparse-GPS crossing: this forward step started at or before the PIN window and
+  // ended past it, so no fix could land inside the window.
+  const crossingMaxSpanMeters = options.crossingMaxSpanMeters ?? 0
+  const stepMeters = match.nextState.chainageMeters - previous.chainageMeters
+  const crossedSinceLastFix =
+    crossingMaxSpanMeters > 0 &&
+    match.direction === 'forward' &&
+    stepMeters > 0 &&
+    stepMeters <= crossingMaxSpanMeters &&
+    previous.chainageMeters <= pinProjection.chainageMeters + approachWindowMeters &&
+    match.projection.chainageMeters > pinProjection.chainageMeters + approachWindowMeters &&
+    (!options.gpsPosition || distanceMeters(options.gpsPosition, pinPosition) <= crossingMaxSpanMeters) &&
+    (options.crossingPinChainageMeters === undefined ||
+      Math.abs(pinProjection.chainageMeters - options.crossingPinChainageMeters) <=
+        PIN_CROSSING_OCCURRENCE_TOLERANCE_M)
   if (
+    !crossedSinceLastFix &&
     options.gpsPosition &&
     options.maxGpsToPinMeters !== undefined &&
     distanceMeters(options.gpsPosition, pinPosition) > options.maxGpsToPinMeters
@@ -710,7 +743,7 @@ export function evaluatePinRouteCompletion(
   }
 
   const pinDeltaMeters = pinProjection.chainageMeters - match.projection.chainageMeters
-  if (pinDeltaMeters < -approachWindowMeters || pinDeltaMeters > approachWindowMeters) {
+  if (!crossedSinceLastFix && (pinDeltaMeters < -approachWindowMeters || pinDeltaMeters > approachWindowMeters)) {
     return {
       status: 'pin-not-in-approach-window',
       ready: false,
@@ -724,6 +757,9 @@ export function evaluatePinRouteCompletion(
     ready: true,
     pinProjection,
     fixProjection: match.projection,
+    ...(crossedSinceLastFix && (pinDeltaMeters < -approachWindowMeters || pinDeltaMeters > approachWindowMeters)
+      ? { crossedLateMeters: -pinDeltaMeters }
+      : {}),
   }
 }
 

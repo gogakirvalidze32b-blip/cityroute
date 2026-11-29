@@ -9,6 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { captureBaseline, type MigrationBaseline } from './capture-baseline'
+import { intendedTriggerDistance, positionChangeIntended } from './intended-changes'
 
 const BASELINE_PATH = resolve(__dirname, 'pin-route-baseline.json')
 
@@ -39,7 +40,20 @@ describe('chainage migration baseline (PINs, audio, geometry, speed bands)', () 
         expect(actual.pinCount).toBe(expected.pinCount)
         expect(actual.pins.map((pin) => pin.sort_order)).toEqual(expected.pins.map((pin) => pin.sort_order))
         for (const [index, pin] of expected.pins.entries()) {
-          expect(actual.pins[index], `${expected.slug} #${pin.sort_order}`).toEqual(pin)
+          // Only the reviewed, deliberate changes (intended-changes.ts) may differ, and
+          // only in that one field; text, audio, id, order and the rest stay identical.
+          const intended = { ...pin } as Record<string, unknown>
+          const now = { ...actual.pins[index] } as Record<string, unknown>
+          if (positionChangeIntended(expected.slug, pin.sort_order)) {
+            expect(now.lat !== pin.lat || now.lng !== pin.lng, `${expected.slug} #${pin.sort_order} moved`).toBe(true)
+            delete intended.lat; delete intended.lng; delete now.lat; delete now.lng
+          }
+          const trigger = intendedTriggerDistance(expected.slug, pin.sort_order)
+          if (trigger !== undefined) {
+            expect(now.audio_trigger_distance_m).toBe(trigger)
+            delete intended.audio_trigger_distance_m; delete now.audio_trigger_distance_m
+          }
+          expect(now, `${expected.slug} #${pin.sort_order}`).toEqual(intended)
         }
       })
 

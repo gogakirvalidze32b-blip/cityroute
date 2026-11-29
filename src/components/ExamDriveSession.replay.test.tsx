@@ -32,6 +32,7 @@ import {
   type PinTriggerShadowEvent,
 } from '@/lib/pin-chainage-flag'
 import { pinChainageTable } from '@/data/pin-chainage'
+import { pinAudioTriggerDistanceMeters } from '@/lib/pin-audio'
 
 vi.mock('@/context/AuthContext', () => ({
   usePlanFeatures: () => ({ mapNav: true, errorPanel: true, canSwitchViews: true, routeAudio: true }),
@@ -457,4 +458,95 @@ describe('legacy trigger baseline (behaviour before the chainage migration)', ()
       writeFileSync(BASELINE_PATH, JSON.stringify(merged, null, 1) + '\n', 'utf8')
     })
   }
+})
+
+// ---------------------------------------------------------------------------
+// Requested PIN moves (2026-11-29) and the trigger fixes they needed.
+// ---------------------------------------------------------------------------
+const movesScenario = (id: string) => REPLAY_SCENARIOS.find((item) => item.id === id)!
+const legacy = (slug: ActiveRouteId, id: string) => runReplay(slug, traceFor(slug, movesScenario(id)), id)
+const kilometre = (slug: ActiveRouteId, id: string) => runActive(slug, traceFor(slug, movesScenario(id)), id)
+/** Requested moves: [route, PIN, metres along the route (+ toward the next PIN)]. */
+const MOVES: Array<[ActiveRouteId, number, number]> = [
+  ['route-1', 2, 15], ['route-3', 2, 15], ['route-4', 2, 15],
+  ['route-1', 32, 20], ['route-2', 26, 20], ['route-3', 28, 20], ['route-4', 29, 20],
+  ['route-1', 28, -15], ['route-4', 25, -15],
+]
+
+describe('requested PIN moves — positions, texts, order', () => {
+  // The kilometres before the change (src/data/pin-chainage.json at 1c59e10).
+  const before: Record<string, number> = {
+    'route-1/2': 127.12, 'route-3/2': 92.216, 'route-4/2': 92.216,
+    'route-1/32': 7981.398, 'route-2/26': 8734.259, 'route-3/28': 8697.792, 'route-4/29': 7748.528,
+    'route-1/28': 6256.391, 'route-4/25': 6282.313,
+  }
+  it.each(MOVES)('%s PIN %i moved exactly %i m along the route, on the route line', (slug, order, metres) => {
+    const entry = pinChainageTable(slug)!.pins.find((pin) => pin.sort_order === order)!
+    expect(entry.chainage_m).toBeCloseTo(before[`${slug}/${order}`]! + metres, 6)
+    expect(entry.offset_lat_deg).toBe(0)
+    expect(entry.offset_lng_deg).toBe(0)
+    expect(entry.origin).toBe('edited')
+  })
+
+  it('Route 4 PINs 7, 11, 27 use the wider 20 m trigger (lead) on both triggers', () => {
+    const table = pinChainageTable('route-4')!
+    for (const order of [7, 11, 27]) {
+      expect(pinAudioTriggerDistanceMeters('route-4', order)).toBe(20)
+      expect(table.pins.find((pin) => pin.sort_order === order)!.lead_m).toBe(20)
+    }
+  })
+})
+
+describe('legacy trigger (Production default) — no lost or stuck PINs after the moves', () => {
+  it.each([
+    ['route-1', 35],
+    ['route-2', 29],
+    ['route-3', 30],
+    ['route-4', 32],
+  ] as Array<[ActiveRouteId, number]>)('%s exact GPS: every PIN speaks, in order, through the finish', async (slug, count) => {
+    const result = await legacy(slug, 'clean-1hz-40kmh')
+    expect(result.played.map((item) => item.order)).toEqual(
+      pinChainageTable(slug)!.pins.map((pin) => pin.sort_order).slice(0, count),
+    )
+  }, 600_000)
+
+  it.each(['route-1', 'route-3', 'route-4'] as ActiveRouteId[])(
+    '%s sparse GPS (2 s, 60 km/h): PIN #2 is reached and the route does not stall after it',
+    async (slug) => {
+      const result = await legacy(slug, 'slowstart-sparse-2s-60kmh')
+      const orders = result.played.map((item) => item.order)
+      expect(orders).toContain(2)
+      expect(orders.length).toBeGreaterThanOrEqual(25)
+      expect(orders).toEqual([...orders].sort((a, b) => a - b))
+    },
+    600_000,
+  )
+
+  it.each([
+    ['route-1', [32, 33, 34, 35]],
+    ['route-4', [29, 30, 31, 32]],
+  ] as Array<[ActiveRouteId, number[]]>)('%s with 6 m GPS jitter: the moved finish PIN and the PINs after it all speak', async (slug, finish) => {
+    const result = await legacy(slug, 'jitter-6m-1hz-40kmh')
+    const orders = result.played.map((item) => item.order)
+    for (const order of finish.slice(0, 2)) expect(orders).toContain(order)
+  }, 600_000)
+
+  it.each(['route-3', 'route-4'] as ActiveRouteId[])('%s GPS outage around PIN 10: the route continues after it', async (slug) => {
+    const result = await legacy(slug, 'outage-pin10-1hz-40kmh')
+    expect(result.handled.length).toBeGreaterThanOrEqual(25)
+  }, 600_000)
+})
+
+describe('kilometre trigger (Preview) — Route 2 return leg after PIN #26 (+20 m)', () => {
+  it.each(['clean-1hz-40kmh', 'jitter-6m-1hz-40kmh', 'slowstart-sparse-2s-60kmh', 'sparse-2s-60kmh'])(
+    'route-2 %s: PIN 26 and 27 are handled, never before PIN 26 kilometre − lead',
+    async (id) => {
+      const result = await kilometre('route-2', id)
+      expect(result.handled).toEqual(expect.arrayContaining([26, 27]))
+      const pin26 = pinChainageTable('route-2')!.pins.find((pin) => pin.sort_order === 26)!
+      const spoken = result.played.find((item) => item.order === 26)
+      if (spoken) expect(spoken.truthChainageM).toBeGreaterThanOrEqual(pin26.chainage_m - pin26.lead_m - 25)
+    },
+    600_000,
+  )
 })

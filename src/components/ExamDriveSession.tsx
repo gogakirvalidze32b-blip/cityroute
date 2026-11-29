@@ -114,6 +114,7 @@ import {
 import { resolveDemoPinChainage } from '@/lib/preview-gps-demo-pin'
 import {
   decideChainageTrigger,
+  headingConsistentWithRoute,
   INITIAL_CHAINAGE_TRIGGER_STATE,
   PIN_FIRE_MAX_CROSS_TRACK_M,
   type ChainagePin,
@@ -184,6 +185,16 @@ import { formatPinInstructionLabel } from '@/lib/pin-instruction-label'
 type Phase = 'preview' | 'active' | 'summary'
 
 const REMOTE_EXAM_SESSION_LOAD_TIMEOUT_MS = 25_000
+/** A PIN anchor this far from the PIN table's kilometre landed on another pass of the route. */
+const PIN_ANCHOR_OTHER_PASS_M = 30
+/** ...and the table kilometre is used only when the car's matched progress is this close to it. */
+const PIN_ANCHOR_NEAR_CAR_M = 60
+/** A PIN never speaks when the car's matched progress is farther than this from the PIN's kilometre. */
+const PIN_SPEAK_MAX_KM_MISMATCH_M = 150
+/** Longest single forward GPS step (m) that may carry the car over a PIN window (5 s at ~70 km/h). */
+const PIN_CROSSING_MAX_SPAN_M = 100
+/** A crossed PIN is spoken only up to this many metres late (same limit as the km trigger + match lag). */
+const PIN_CROSSING_MAX_SPOKEN_LATE_M = 45
 
 /** Sort-order resume for Telavi exam routes and the local Tbilisi GPS test city. */
 const FIELD_TEST_SLUGS = new Set(['route-1', 'route-2', 'route-3', 'route-4'])
@@ -2083,20 +2094,32 @@ export function ExamDriveSession({
         // (progress and every later PIN frozen). Retry the same matcher WITHOUT
         // lit-PIN steering; keep its time-plausibility and loop-ambiguity
         // rejection, and accept only a forward, physically consistent match.
+        // Also when the steered match says "reverse": at a finish U-turn with sparse
+        // fixes the lit-PIN corridor (crawl-limited) can exclude the return leg the car
+        // is already on, leaving only the opposite carriageway (~14 m away) — progress
+        // then froze before the U-turn PIN for good (Route 2 #26/#27).
+        const steeredReverse = routeMatch.accepted && routeMatch.direction === 'reverse'
         if (
           chainageTriggerActive() &&
           previousRouteMatch &&
-          !routeMatch.accepted &&
-          (routeMatch.status === 'off-route' ||
-            routeMatch.status === 'gps-jump' ||
-            routeMatch.status === 'ambiguous-route-match')
+          ((!routeMatch.accepted &&
+            (routeMatch.status === 'off-route' ||
+              routeMatch.status === 'gps-jump' ||
+              routeMatch.status === 'ambiguous-route-match')) ||
+            steeredReverse)
         ) {
           const recovery = matchGpsPosition(routeGeometry, routeFix, previousRouteMatch, routeMatchOptions)
           if (
             recovery.accepted &&
             recovery.direction === 'forward' &&
             recovery.projection != null &&
-            recovery.projection.crossTrackMeters <= PIN_FIRE_MAX_CROSS_TRACK_M
+            recovery.projection.crossTrackMeters <= PIN_FIRE_MAX_CROSS_TRACK_M &&
+            (!steeredReverse ||
+              headingConsistentWithRoute({
+                gpsHeadingDegrees: pos.heading,
+                gpsSpeedMps: pos.speed,
+                routeBearingDegrees: recovery.projection.segmentBearingDegrees,
+              }))
           ) {
             devLog('[PIN KM] route match recovered without lit-PIN steering', route.slug.toUpperCase(),
               Math.round(recovery.projection.chainageMeters) + 'm')
@@ -2450,6 +2473,12 @@ export function ExamDriveSession({
             requireExpectedPinChainage: usesTargetOccurrenceContext,
             gpsPosition: raw,
             maxGpsToPinMeters: Math.max(40, targetTriggerM),
+            // Sparse GPS / jitter: a step that jumps over the PIN window still reaches it.
+            // Loop-context PINs too: crossingPinChainageMeters limits it to the PIN's own
+            // occurrence (its real kilometre), so the other carriageway can never fire it.
+            crossingMaxSpanMeters: PIN_CROSSING_MAX_SPAN_M,
+            crossingPinChainageMeters: chainagePinsRef.current?.find((entry) => entry.sortOrder === target.sort_order)
+              ?.chainageMeters,
           },
         )
 
@@ -2485,6 +2514,23 @@ export function ExamDriveSession({
 
         // Geometry OR proximity is enough — do not block a ready pin on heading noise.
         if (!completion.ready && !proximityReady) return
+        // A PIN speaks only near its own kilometre (PIN table): on roads the route drives
+        // twice (Route 2 start road = finish road) the same spot must never speak a PIN
+        // from the other pass.
+        {
+          const ownKilometre = chainagePinsRef.current?.find((entry) => entry.sortOrder === target.sort_order)
+            ?.chainageMeters
+          const carKilometre = routeMatch.nextState?.chainageMeters
+          if (
+            ownKilometre != null &&
+            carKilometre != null &&
+            Math.abs(carKilometre - ownKilometre) > PIN_SPEAK_MAX_KM_MISMATCH_M
+          ) {
+            devLog('[PIN SEQUENCE]', route.slug.toUpperCase(), '| PIN #' + target.sort_order,
+              'held: car at', Math.round(carKilometre) + 'm, PIN at', Math.round(ownKilometre) + 'm (other pass)')
+            return
+          }
+        }
         if (
           completion.ready &&
           completion.pinProjection &&
@@ -2519,6 +2565,20 @@ export function ExamDriveSession({
         }
 
         if (triggeredRef.current.has(target.id) || pendingPinSortOrderRef.current === target.sort_order) {
+          return
+        }
+        if (
+          completion.ready &&
+          completion.crossedLateMeters != null &&
+          completion.crossedLateMeters > PIN_CROSSING_MAX_SPOKEN_LATE_M
+        ) {
+          // Sparse GPS / outage carried the car well past this PIN: its instruction is
+          // stale now, so pass it silently (never stall the route on it).
+          devLog('[PIN SEQUENCE]', route.slug.toUpperCase(), '| PIN #' + target.sort_order,
+            'passed silently (' + Math.round(completion.crossedLateMeters) + ' m past it)')
+          scheduleChainagePin(target.sort_order, true)
+          const silentSave = saveNowRef.current?.()
+          if (silentSave) void silentSave.catch(() => undefined)
           return
         }
         devLog('[PIN SEQUENCE]',
@@ -3294,7 +3354,24 @@ export function ExamDriveSession({
       return
     }
     // Priority 3: confirmed PIN restores exact predefined route chainage.
-    const pinChainage = resolveExactPinChainageMeters(pin.sort_order)
+    let pinChainage = resolveExactPinChainageMeters(pin.sort_order)
+    // The projection above takes the FIRST route occurrence near the PIN. On a dual
+    // carriageway out-and-back (finish U-turns, ~14 m apart) that can be the other
+    // pass, ~100 m back: re-anchoring there makes the car look reversed and every
+    // later PIN is lost. The PIN table holds the PIN's real kilometre; use it when
+    // the projection clearly landed on another pass of the route.
+    // Only when the car's own matched progress is at that kilometre (it really is at this
+    // occurrence of the PIN) — never jump progress to a far-away part of the route.
+    const tableChainage = chainagePinsRef.current?.find((entry) => entry.sortOrder === pin.sort_order)?.chainageMeters
+    const matchedChainage = routeMatchStateRef.current?.chainageMeters
+    if (
+      tableChainage != null &&
+      matchedChainage != null &&
+      Math.abs(matchedChainage - tableChainage) <= PIN_ANCHOR_NEAR_CAR_M &&
+      (pinChainage == null || Math.abs(pinChainage - tableChainage) > PIN_ANCHOR_OTHER_PASS_M)
+    ) {
+      pinChainage = tableChainage
+    }
     if (pinChainage == null) return
     const decision = decideChainageFromPinAnchor(pinChainage)
     if (decision.action !== 'pin-anchor') return

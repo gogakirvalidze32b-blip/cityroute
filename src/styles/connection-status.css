@@ -1,17 +1,44 @@
-/* Connection notice (PWA Stage 2A). Top-centre overlay that never blocks the map:
-   only the pill itself takes taps; the rest of the strip is click-through. */
+/* Connection notice (PWA Stage 2A). Bottom-centre overlay so it never covers the top bar
+   or the next-manoeuvre card: only the pill itself takes taps; the rest of the strip is
+   click-through. Details open upwards (column-reverse). Respects the bottom safe area. */
 .conn-status {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   left: 0;
   right: 0;
   z-index: 2000;
-  display: grid;
-  justify-items: center;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
   gap: 6px;
-  padding: 0 16px;
+  padding: 0 max(16px, env(safe-area-inset-left, 0px)) 0 max(16px, env(safe-area-inset-right, 0px));
   pointer-events: none;
 }
+/* Exam screen: sit just above the distance/time dock (64 px, 58 px on small screens) and keep
+   clear of the round recenter button on the right. */
+body:has(.exam-navigation-dock) .conn-status {
+  bottom: calc(max(0.35rem, env(safe-area-inset-bottom, 0px)) + 74px);
+  align-items: flex-start;
+  padding: 0 64px 0 max(10px, env(safe-area-inset-left, 0px));
+}
+body:has(.exam-navigation-dock) .conn-status__pill {
+  gap: 6px;
+  padding: 5px 6px 5px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+body:has(.exam-navigation-dock) .conn-status__pill strong { overflow: hidden; text-overflow: ellipsis; }
+/* Narrow exam screen: the "details" button shows as a compact ⓘ (label kept for screen readers). */
+body:has(.exam-navigation-dock) .conn-status__more {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 0;
+  line-height: 22px;
+  text-align: center;
+}
+body:has(.exam-navigation-dock) .conn-status__more::before { content: 'i'; font-size: 13px; font-weight: 700; }
 .conn-status__pill {
   display: inline-flex;
   align-items: center;
