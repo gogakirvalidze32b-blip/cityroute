@@ -154,7 +154,10 @@ export function OfflineRoutesCard({ routes }: { routes: OfflineRouteInput[] }) {
               disabled={busy !== null || !online || summary === null}
               onClick={() => void downloadAll()}
             >
-              <span aria-hidden="true">⬇</span> {needsUpdate ? 'ყველა მარშრუტის განახლება' : 'ყველა მარშრუტის ჩამოტვირთვა'}
+              <span aria-hidden="true">⬇</span>{' '}
+              {needsUpdate
+                ? 'ყველა მარშრუტის და ხმოვანი ფაილების განახლება'
+                : 'ყველა მარშრუტის და ხმოვანი ფაილების ჩამოტვირთვა'}
             </button>
           )}
           {(allReady || anyStored) && busy !== 'download' && (
