@@ -17,7 +17,7 @@ type DrivingSchoolPackagesProps = {
 
 /**
  * ავტოსკოლის 5 / 10 მანქანიანი პაკეტები. Deliberately has no PaymentButton:
- * the BOG flow and device_slot_packages stay exclusive to the 99 ₾ / 179 ₾ packages.
+ * the BOG flow and device_slot_packages stay exclusive to the 119 ₾ / 199 ₾ packages.
  */
 export function DrivingSchoolPackages({ userId }: DrivingSchoolPackagesProps) {
   const [packages, setPackages] = useState<DrivingSchoolPackage[]>([...DEFAULT_DRIVING_SCHOOL_PACKAGES])

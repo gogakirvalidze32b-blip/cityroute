@@ -1,0 +1,40 @@
+/* „📲 CityRoute-ის ინსტალაცია" button + iPhone/iPad instructions. Mobile devices only. */
+.install-app { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 10px 0; padding: 0 4px; text-align: center; }
+.install-app__button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; max-width: 360px; min-height: 48px; padding: 12px 18px; box-sizing: border-box;
+  color: #06212e; background: #45e0cc; border: 0; border-radius: 12px;
+  font: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.install-app__button:disabled { opacity: .6; cursor: progress; }
+.install-app__button:focus-visible { outline: 3px solid #eaf6fb; outline-offset: 2px; }
+.install-app__pwa { max-width: 360px; margin: 0; color: #a8c0ca; font-size: 11px; line-height: 1.45; }
+.install-app__backdrop {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center;
+  padding: 16px; background: rgba(0, 0, 0, .65);
+}
+.install-app__dialog {
+  width: 100%; max-width: 440px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box;
+  padding: 20px; color: #eaf6fb; background: #0b2433; border: 1px solid #45e0cc; border-radius: 16px; text-align: left;
+}
+.install-app__dialog h2 { margin: 0 0 12px; font-size: 18px; }
+.install-app__steps { display: grid; gap: 8px; margin: 0 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.install-app__note { margin: 0 0 12px; color: #a8c0ca; font-size: 12px; line-height: 1.5; }
+
+/* Tablets (Android tablets, iPad). */
+@media (min-width: 768px) {
+  .install-app__button { max-width: 420px; min-height: 54px; font-size: 17px; }
+  .install-app__pwa { max-width: 420px; font-size: 12px; }
+  .install-app__dialog { max-width: 520px; padding: 24px; }
+  .install-app__dialog h2 { font-size: 21px; }
+  .install-app__steps { font-size: 16px; }
+  .install-app__note { font-size: 13px; }
+}
+
+/* Android monitors / TVs / smart displays (large screens, often viewed from a distance). */
+@media (min-width: 1200px) {
+  .install-app__button { max-width: 480px; min-height: 60px; font-size: 19px; border-radius: 14px; }
+  .install-app__pwa { max-width: 480px; font-size: 14px; }
+  .install-app__dialog { max-width: 600px; }
+  .install-app__steps { font-size: 18px; }
+}

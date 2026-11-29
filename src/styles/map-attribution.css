@@ -1,0 +1,22 @@
+/* OSM attribution (Stage 4C): small, legible, bottom-left, above the map tiles. */
+.map-attribution {
+  position: absolute;
+  left: max(6px, env(safe-area-inset-left));
+  bottom: max(4px, env(safe-area-inset-bottom));
+  z-index: 650;
+  max-width: calc(100% - 12px);
+  padding: 1px 6px;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.78);
+  border-radius: 6px;
+  font: 500 10px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.map-attribution a {
+  color: inherit;
+  text-decoration: none;
+  pointer-events: auto;
+}

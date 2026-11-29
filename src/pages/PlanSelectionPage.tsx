@@ -3,6 +3,7 @@ import { AppBrand } from '@/components/AppBrand'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
 import { PaymentButton } from '@/components/PaymentButton'
 import { DrivingSchoolPackages } from '@/components/DrivingSchoolPackages'
+import { useOnlineStatus } from '@/lib/online-status'
 import { useAuth } from '@/context/AuthContext'
 import { loadDeviceSlotPackages, type DeviceSlotPackage } from '@/lib/device-slot-packages'
 import { accessLabel, isAccessActive } from '@/types/database'
@@ -21,6 +22,7 @@ export function PlanSelectionPage() {
   const [signOutError, setSignOutError] = useState<string | null>(null)
   // Display-only switch; the instructor (1/2-car) state above is never reset by it.
   const [category, setCategory] = useState<'instructor' | 'school'>('instructor')
+  const { online } = useOnlineStatus()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -207,6 +209,12 @@ export function PlanSelectionPage() {
                 {activeSubscription ? 'გამოწერა აქტიურია, მაგრამ სესიის შემოწმება ვერ დასრულდა' : 'მოწყობილობა დაბლოკილია'}:
                 {' '}{deviceBlocked}
               </p>
+              {!online && (
+                // Display only: explain that this is most likely the missing internet connection.
+                <p className="subscription-offline-hint" role="status">
+                  ინტერნეტთან კავშირი არ არის — სესიის შემოწმება ვერ ხერხდება. კავშირის აღდგენისთანავე სცადე თავიდან.
+                </p>
+              )}
               {activeSubscription && (
                 <button
                   type="button"

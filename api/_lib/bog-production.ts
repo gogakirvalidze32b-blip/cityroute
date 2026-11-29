@@ -16,7 +16,11 @@ import {
 
 const PRODUCTION_HOSTS = new Set(['cityroute.ge', 'www.cityroute.ge'])
 const DEVICE_SLOT_PACKAGES_TABLE = 'device_slot_packages'
-// Prices that were live before migration 029; used only while its table does not exist yet.
+// Fallback package prices, used only while the device_slot_packages catalog table does not
+// exist (the catalog is the real price source; migration 041 sets it to 119/199 GEL).
+const FALLBACK_DEVICE_SLOT_PRICES: Readonly<Record<number, number>> = { 1: 119, 2: 199 }
+// Historical prices of orders created before package_price snapshots existed (they were
+// sold at 99/179 GEL). Used only to recognise such old pending orders — never to charge.
 const LEGACY_DEVICE_SLOT_PRICES: Readonly<Record<number, number>> = { 1: 99, 2: 179 }
 
 type DeviceSlotPackage = { deviceSlots: number; priceAmount: number }
@@ -48,13 +52,13 @@ export function resolveDeviceSlotPackage(
 ): DeviceSlotPackage | null {
   if (result.error) {
     if (!isMissingDeviceSlotPackagesTable(result.error)) throw result.error
-    const legacyPrice = LEGACY_DEVICE_SLOT_PRICES[deviceSlots]
-    warn('[BOG] device_slot_packages table is missing; using legacy device package price', {
+    const fallbackPrice = FALLBACK_DEVICE_SLOT_PRICES[deviceSlots]
+    warn('[BOG] device_slot_packages table is missing; using fallback device package price', {
       deviceSlots,
-      priceAmount: legacyPrice ?? null,
+      priceAmount: fallbackPrice ?? null,
       errorCode: result.error.code,
     })
-    return legacyPrice === undefined ? null : { deviceSlots, priceAmount: legacyPrice }
+    return fallbackPrice === undefined ? null : { deviceSlots, priceAmount: fallbackPrice }
   }
   return result.data
     ? { deviceSlots: result.data.device_slots, priceAmount: result.data.price_amount }

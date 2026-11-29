@@ -170,9 +170,73 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      premium_extension_audit: {
+        Row: {
+          id: number
+          profile_id: string
+          granted_by: string
+          days: number
+          reason: string
+          previous_expires_at: string
+          new_expires_at: string
+          transaction_id: number
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
+      admin_extend_premium: {
+        Args: { p_profile_id: string; p_days: number; p_reason: string }
+        Returns: {
+          status: 'extended'
+          audit_id: number
+          previous_expires_at: string
+          new_expires_at: string
+          days: number
+        }
+      }
+      admin_list_premium_users: {
+        Args: { p_search?: string | null; p_limit?: number | null }
+        Returns: {
+          profile_id: string
+          full_name: string | null
+          email: string | null
+          subscription_status: string
+          subscription_plan: string | null
+          entitlement: 'paid' | 'legacy' | 'unverified' | 'expired' | 'inactive'
+          started_at: string | null
+          expires_at: string | null
+          payment_status: string | null
+          payment_amount: number | null
+          payment_currency: string | null
+          payment_provider: string | null
+          device_slots: number
+          device_limit: number
+          devices_in_use: number
+          extendable: boolean
+          last_extension_at: string | null
+        }[]
+      }
+      admin_list_premium_extension_audit: {
+        Args: { p_limit?: number | null; p_profile_id?: string | null }
+        Returns: {
+          id: number
+          profile_id: string
+          profile_email: string | null
+          profile_full_name: string | null
+          granted_by: string
+          granted_by_email: string | null
+          days: number
+          reason: string
+          previous_expires_at: string
+          new_expires_at: string
+          created_at: string
+        }[]
+      }
       owner_upsert_driving_school_car: {
         Args: { p_slot_number: number; p_label: string }
         Returns: string

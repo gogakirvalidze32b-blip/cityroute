@@ -4,6 +4,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import '@/screen-fit-map.css'
 import { MapBasemapLayers } from '@/components/MapBasemapLayers'
+import { MapAttribution } from '@/components/MapAttribution'
 import { RoutePolyline } from '@/components/RoutePolyline'
 import { distanceToPinMeters, type LatLng } from '@/lib/gps'
 import { examMapRouteLines, EXAM_STREET_LINE_SLUGS } from '@/lib/pin-route-line'
@@ -794,6 +795,9 @@ export function ExamLiveMapLeaflet({
           </div>
         </div>
       )}
+
+      {/* Outside the rotating world so it stays upright; display only. */}
+      <MapAttribution />
 
       <div className="exam-live-map__world" ref={worldRef}>
         <MapContainer

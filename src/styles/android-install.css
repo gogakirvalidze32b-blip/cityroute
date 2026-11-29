@@ -1,0 +1,54 @@
+/* Always-visible „📲 აპის ინსტალაცია" banner under the routes-page header (Android only).
+   Slim, full-width strip with one prominent button — like a store-style install bar. */
+.android-install {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: min(100%, 42rem);
+  box-sizing: border-box;
+  margin: clamp(0.25rem, 1vh, 0.6rem) auto 0;
+  padding: clamp(7px, 1.2vh, 10px) clamp(10px, 2.4vw, 14px);
+  border: 1px solid rgba(0, 214, 192, 0.34);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(0, 214, 192, 0.18), transparent 70%),
+    linear-gradient(150deg, rgba(10, 40, 58, 0.96), rgba(6, 25, 39, 0.96));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.android-install__button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; max-width: 420px; min-height: 48px; padding: 10px 18px;
+  color: #04231f; font: inherit; font-size: 16px; font-weight: 800; letter-spacing: 0.01em;
+  border: 0; border-radius: 12px; cursor: pointer;
+  background: linear-gradient(135deg, #2ff0d8, #00b89f);
+  box-shadow: 0 6px 18px rgba(0, 214, 192, 0.3), 0 0 0 1px rgba(47, 240, 216, 0.35);
+  transition: filter 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.android-install__button:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 10px 26px rgba(0, 214, 192, 0.4), 0 0 0 1px rgba(47, 240, 216, 0.5);
+}
+.android-install__button:active:not(:disabled) { transform: translateY(1px); }
+.android-install__button:disabled { opacity: 0.75; cursor: progress; }
+.android-install__button:focus-visible { outline: 3px solid #eaf6fb; outline-offset: 2px; }
+.android-install__icon { font-size: 20px; line-height: 1; }
+.android-install__foot { margin: 0; color: #9fc0cc; font-size: 11px; line-height: 1.35; text-align: center; }
+
+/* Tablets / large Android monitors: a bit larger, still one slim strip. */
+@media (min-width: 768px) {
+  .android-install__button { max-width: 460px; min-height: 52px; font-size: 17px; }
+  .android-install__foot { font-size: 12px; }
+}
+@media (min-width: 1200px) {
+  .android-install__button { max-width: 520px; min-height: 56px; font-size: 18px; }
+}
+/* Short landscape car monitors: keep it to the button only. */
+@media (orientation: landscape) and (max-height: 620px) {
+  .android-install__foot { display: none; }
+  .android-install__button { min-height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .android-install__button { transition: none; }
+}

@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { AppBrand } from '@/components/AppBrand'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
+import { OfflineMaterialsSection } from '@/components/OfflineMaterialsSection'
+import { AndroidInstallCard } from '@/components/AndroidInstallCard'
+import '@/styles/home-page.css'
+import { getOfflineMapSource } from '@/lib/offline-map-config'
 import { LoginView } from '@/pages/LoginPage'
 import { ExamDriveSession } from '@/components/ExamDriveSession'
 import { selectableRoutes } from '@/data/selectable-routes'
@@ -13,6 +17,9 @@ import { createPreviewGpsSource } from '@/lib/preview-gps-source'
 import type { PreviewDemoControls } from '@/components/ExamDriveSession'
 
 const DEMO_SCOPE = 'preview-demo-user'
+// The demo never loads third-party (OSM) tiles, so it hides the basemap - unless CityRoute's
+// own offline tile host is configured, in which case it shows those tiles (Stage 4 test bed).
+const DEMO_HIDE_BASEMAP = getOfflineMapSource() === null
 const DEMO_FEATURES: PlanFeatures = {
   routeAudio: true,
   mapNav: true,
@@ -29,6 +36,8 @@ function PreviewDemoHomePage() {
         <AppBrand />
         <p className="tag" role="status">DEMO · ადგილობრივი მონაცემები · სინთეზური მომხმარებელი</p>
       </header>
+
+      <AndroidInstallCard />
 
       <div className="route-list" data-testid="demo-route-list">
         {routes.map((route, index) => (
@@ -55,6 +64,9 @@ function PreviewDemoHomePage() {
           </Link>
         ))}
       </div>
+
+      {/* Same offline materials section as the real routes page. */}
+      <OfflineMaterialsSection routes={routes} />
 
       <footer className="home-footer">
         <p className="muted home-meta">Demo progress is stored only in this browser.</p>
@@ -153,7 +165,7 @@ function PreviewDemoRoutePage() {
         persistenceScope={DEMO_SCOPE}
         previewGpsSource={demoGpsSource}
         onPreviewDemoControls={receiveDemoControls}
-        offlineMaps
+        offlineMaps={DEMO_HIDE_BASEMAP}
         planFeaturesOverride={DEMO_FEATURES}
         debugPanels={false}
       />

@@ -33,6 +33,14 @@ vi.mock('@/components/admin/DrivingSchoolsAdminPanel', () => ({
   },
 }))
 
+const premiumPanel = vi.hoisted(() => ({ render: vi.fn() }))
+vi.mock('@/components/admin/PremiumAdminPanel', () => ({
+  PremiumAdminPanel: () => {
+    premiumPanel.render()
+    return <h2>Premium panel</h2>
+  },
+}))
+
 import { SupportAdminPage } from './SupportAdminPage'
 
 function LocationProbe() {
@@ -117,6 +125,21 @@ describe('/support-admin section tabs', () => {
     expect(await screen.findByRole('heading', { name: 'Driving Schools panel' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'ავტოსკოლები' })).toHaveAttribute('aria-selected', 'true')
     expect(api.adminListConversations).not.toHaveBeenCalled()
+  })
+
+  it('?tab=premium opens the Premium tab only for an admin, without loading the chat list', async () => {
+    renderAt('/support-admin?tab=premium')
+    expect(await screen.findByRole('heading', { name: 'Premium panel' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Premium' })).toHaveAttribute('aria-selected', 'true')
+    expect(api.adminListConversations).not.toHaveBeenCalled()
+    expect(panel.render).not.toHaveBeenCalled()
+  })
+
+  it('non-admin never sees the Premium panel', async () => {
+    api.checkIsSupportAdmin.mockResolvedValue(false)
+    renderAt('/support-admin?tab=premium')
+    expect(await screen.findByText('წვდომა შეზღუდულია')).toBeInTheDocument()
+    expect(premiumPanel.render).not.toHaveBeenCalled()
   })
 
   it('switching tabs sets/removes ?tab=schools and keeps the conversation ?c= parameter', async () => {

@@ -42,7 +42,7 @@ describe('driving-school migration isolation from individual 99 ₾ / 179 ₾ pa
     expect(schoolSql).not.toMatch(/create\s+or\s+replace\s+function\s+public\.(?!(driving_school|enforce_driving_school|submit_driving_school|admin_review_driving_school|admin_grant_driving_school|owner_upsert_driving_school|owner_set_driving_school))/i)
   })
 
-  it('seeds the individual catalog only with 1 car = 99 GEL and 2 cars = 179 GEL, and no later migration changes it', () => {
+  it('seeds the individual catalog only with 1 car = 99 GEL and 2 cars = 179 GEL, and only the price migration 041 changes it', () => {
     // 029 — the migration actually applied on Preview.
     expect(previewCatalog).toMatch(/create table public\.device_slot_packages/)
     expect(previewCatalog).toMatch(/\('premium', 1, 99, 'GEL', true, 1\),\s*\('premium', 2, 179, 'GEL', true, 2\)\s*on conflict/)
@@ -54,7 +54,11 @@ describe('driving-school migration isolation from individual 99 ₾ / 179 ₾ pa
     expect(alternativeFixedCatalog).toMatch(/device_slot_packages already exists/)
     const later = readdirSync(resolve(root, 'supabase/migrations')).filter((file) => /^0(3\d|4\d)_.*\.sql$/.test(file)) // everything after 029/0291
     expect(later).toContain('038_driving_school_packages.sql')
-    for (const file of later) {
+    // 041 is the deliberate Premium price change (99→119, 179→199); it is checked on its own
+    // in premium-price-migration.test.ts. Every other later migration must leave the catalog alone.
+    const PRICE_MIGRATION = '041_premium_price_119_199.sql'
+    expect(later).toContain(PRICE_MIGRATION)
+    for (const file of later.filter((name) => name !== PRICE_MIGRATION)) {
       const sql = read(`supabase/migrations/${file}`).replace(/--.*$/gm, '')
       expect(sql, file).not.toMatch(/(insert\s+into|(?<!before\s)update|alter\s+table|drop\s+table)\s+public\.device_slot_packages/i)
     }

@@ -3,6 +3,7 @@ import { CircleMarker, MapContainer, Tooltip, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { MapBasemapLayers } from '@/components/MapBasemapLayers'
+import { MapAttribution } from '@/components/MapAttribution'
 import { RoutePolyline } from '@/components/RoutePolyline'
 import { getRouteOfficialPreviewMap } from '@/data/route-preview-maps'
 import { OfficialRoutePreviewZoom } from '@/components/OfficialRoutePreviewZoom'
@@ -165,6 +166,7 @@ function InteractiveRoutePreviewMap({
       className="exam-preview__map exam-preview__map--interactive"
       aria-label={`${route.name_ka} — მარშრუტის გადახედვა`}
     >
+      <MapAttribution />
       <MapContainer
         key={route.id}
         center={start}

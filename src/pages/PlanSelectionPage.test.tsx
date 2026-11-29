@@ -6,8 +6,8 @@ import { PlanSelectionPage } from './PlanSelectionPage'
 
 const packageState = vi.hoisted(() => ({
   load: vi.fn(async () => [
-    { subscription_plan: 'premium', device_slots: 1, price_amount: 99, currency: 'GEL', sort_order: 1 },
-    { subscription_plan: 'premium', device_slots: 2, price_amount: 179, currency: 'GEL', sort_order: 2 },
+    { subscription_plan: 'premium', device_slots: 1, price_amount: 119, currency: 'GEL', sort_order: 1 },
+    { subscription_plan: 'premium', device_slots: 2, price_amount: 199, currency: 'GEL', sort_order: 2 },
   ]),
 }))
 
@@ -77,8 +77,8 @@ describe('Premium package selection', () => {
   beforeEach(() => {
     packageState.load.mockReset()
     packageState.load.mockResolvedValue([
-      { subscription_plan: 'premium', device_slots: 1, price_amount: 99, currency: 'GEL', sort_order: 1 },
-      { subscription_plan: 'premium', device_slots: 2, price_amount: 179, currency: 'GEL', sort_order: 2 },
+      { subscription_plan: 'premium', device_slots: 1, price_amount: 119, currency: 'GEL', sort_order: 1 },
+      { subscription_plan: 'premium', device_slots: 2, price_amount: 199, currency: 'GEL', sort_order: 2 },
     ])
     schoolState.packages.mockClear()
     schoolState.school.mockClear()
@@ -108,7 +108,7 @@ describe('Premium package selection', () => {
     )
 
     fireEvent.click(await screen.findByRole('radio', { name: /2 მანქანა/ }))
-    expect(screen.getAllByText(/179/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/199/).length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Pay for 2' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /უფასო/ }))
     await waitFor(() => expect(state.selectPlan).toHaveBeenCalledWith('premium', 2))
@@ -128,11 +128,11 @@ describe('Premium package selection', () => {
     expect(await screen.findByRole('radio', { name: /1 მანქანა/ })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /2 მანქანა/ })).toBeTruthy()
     expect(screen.queryByRole('radio', { name: /3 მანქანა|5 მანქანა/ })).toBeNull()
-    expect(screen.getAllByText('99 ₾')).toHaveLength(2)
-    expect(screen.getAllByText('179 ₾')).toHaveLength(1)
+    expect(screen.getAllByText('119 ₾')).toHaveLength(2)
+    expect(screen.getAllByText('199 ₾')).toHaveLength(1)
   })
 
-  it('opens on the ინსტრუქტორი category with the unchanged 1 car 99 ₾ / 2 cars 179 ₾ BOG packages', async () => {
+  it('opens on the ინსტრუქტორი category with the 1 car 119 ₾ / 2 cars 199 ₾ BOG packages', async () => {
     render(
       <MemoryRouter initialEntries={['/plans']}>
         <Routes>
@@ -165,8 +165,8 @@ describe('Premium package selection', () => {
     expect(screen.getByRole('radio', { name: /10 მანქანა/ })).toBeTruthy()
     expect(screen.getAllByText('ფასი დაზუსტდება').length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /Pay for/ })).toBeNull()
-    expect(screen.queryByText('99 ₾')).toBeNull()
-    expect(screen.queryByText(/179 ₾/)).toBeNull()
+    expect(screen.queryByText('119 ₾')).toBeNull()
+    expect(screen.queryByText(/199 ₾/)).toBeNull()
     expect(await screen.findByRole('link', { name: 'ავტოსკოლის რეგისტრაცია' })).toHaveAttribute('href', '/driving-school')
     expect(screen.getByRole('button', { name: 'ფასი დაზუსტდება' })).toBeDisabled()
     expect(schoolState.school).toHaveBeenCalledWith('user-1')
@@ -359,6 +359,30 @@ describe('Premium package selection', () => {
     expect(screen.queryByText('საცდელი პერიოდი დასრულებულია')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'სესიის ხელახლა შემოწმება' }))
     await waitFor(() => expect(state.refreshProfile).toHaveBeenCalledOnce())
+  })
+
+  it('explains a blocked session check as a missing connection when offline (display only)', async () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    state.auth = {
+      user: { id: 'user-1' },
+      loading: false,
+      hasAccess: false,
+      needsPlanSelection: false,
+      deviceBlocked: 'სესიის აქტივობის განახლება ვერ მოხერხდა. წვდომა დროებით შეზღუდულია.',
+      entitlementStatusUnavailable: false,
+      entitlement: null,
+      profile: null,
+    }
+    render(
+      <MemoryRouter initialEntries={['/plans']}>
+        <Routes>
+          <Route path="/plans" element={<PlanSelectionPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText(/ინტერნეტთან კავშირი არ არის — სესიის შემოწმება ვერ ხერხდება/)).toBeTruthy()
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('სესიის აქტივობის განახლება ვერ მოხერხდა')
+    vi.restoreAllMocks()
   })
 
   it('returns an active lifetime legacy subscription to the routes page', () => {

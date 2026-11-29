@@ -26,7 +26,7 @@ export function DemoHomePage() {
           marginTop: '1rem',
           fontSize: '0.9rem'
         }}>
-          🎨 <strong>DEMO MODE</strong> - UI Preview (საცდელი: 12 საათი · პრემიუმ პაკეტი 99 ₾/თვე)
+          🎨 <strong>DEMO MODE</strong> - UI Preview (საცდელი: 12 საათი · პრემიუმ პაკეტი 119 ₾/თვე)
         </div>
       </header>
 
@@ -47,7 +47,7 @@ export function DemoHomePage() {
 
       <footer className="home-footer">
         <p className="home-trial">
-          ⏱️ საცდელი: 11 საათი 45 წუთი · პრემიუმ · 99 ₾/თვე
+          ⏱️ საცდელი: 11 საათი 45 წუთი · პრემიუმ · 119 ₾/თვე
         </p>
         <p className="muted home-meta" style={{ marginTop: '1rem' }}>
           <strong>✅ რა შეიცვალა:</strong>
@@ -59,7 +59,7 @@ export function DemoHomePage() {
           paddingLeft: '1.5rem',
           fontSize: '0.9rem'
         }}>
-          <li>ფასი: 50/60/70 ₾ → <strong>99 ₾/თვე</strong></li>
+          <li>ფასი: 50/60/70 ₾ → <strong>119 ₾/თვე</strong></li>
           <li>პაკეტები: 3 ვარიანტი → <strong>1 პრემიუმ</strong></li>
           <li>გადახდა: <strong>TBC & BOG ინტეგრაცია</strong></li>
           <li>UI: <strong>გამარტივებული და თანამედროვე</strong></li>

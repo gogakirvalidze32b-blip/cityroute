@@ -1,0 +1,63 @@
+/* Connection notice (PWA Stage 2A). Top-centre overlay that never blocks the map:
+   only the pill itself takes taps; the rest of the strip is click-through. */
+.conn-status {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: 0;
+  right: 0;
+  z-index: 2000;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0 16px;
+  pointer-events: none;
+}
+.conn-status__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 7px 12px;
+  color: #fff;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  font-size: 13px;
+  line-height: 1.3;
+  pointer-events: auto;
+}
+.conn-status--offline .conn-status__pill { background: #9c2a33; }
+.conn-status--restored .conn-status__pill { background: #13786c; }
+.conn-status__dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #fff; }
+.conn-status--offline .conn-status__dot { animation: conn-status-pulse 1.6s ease-in-out infinite; }
+.conn-status__more {
+  padding: 2px 8px;
+  color: inherit;
+  background: rgba(255, 255, 255, .18);
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.conn-status__details {
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  color: #eaf6fb;
+  background: rgba(11, 36, 51, .96);
+  border: 1px solid #9c2a33;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: auto;
+}
+.conn-status__details p { margin: 0 0 6px; }
+.conn-status__details p:last-child { margin-bottom: 0; }
+@keyframes conn-status-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .conn-status--offline .conn-status__dot { animation: none; }
+}
+
+/* Offline hint under the plan page session notice. */
+.subscription-offline-hint { margin: -4px 0 12px; padding: 8px 12px; color: #fde7c2; background: rgba(156, 42, 51, .18); border-radius: 8px; font-size: 12px; line-height: 1.5; }

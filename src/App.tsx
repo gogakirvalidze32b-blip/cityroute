@@ -4,6 +4,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import { PlanGate } from '@/components/PlanGate'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AdminOnlyAccountRedirect } from '@/components/AdminOnlyAccountRedirect'
+import { ConnectionStatusBanner } from '@/components/ConnectionStatusBanner'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
@@ -13,6 +14,7 @@ import { DrivingSchoolRegistrationPage } from '@/pages/DrivingSchoolRegistration
 import { PaymentReturnPage } from '@/pages/PaymentReturnPage'
 import { PrivacyPolicyPage } from '@/pages/PrivacyPolicyPage'
 import { PricingPage } from '@/pages/PricingPage'
+import { InstallPage } from '@/pages/InstallPage'
 import { PublicInfoPage } from '@/pages/PublicInfoPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { RoutePage } from '@/pages/RoutePage'
@@ -43,6 +45,7 @@ function ProductionRoutes() {
       <Route path="/about" element={<PublicInfoPage page="about" />} />
       <Route path="/contact" element={<PublicInfoPage page="contact" />} />
       <Route path="/pricing" element={<PricingPage />} />
+      <Route path="/install" element={<InstallPage />} />
       <Route path="/terms" element={<PublicInfoPage page="terms" />} />
       <Route path="/cancellation-refunds" element={<PublicInfoPage page="cancellation-refunds" />} />
       <Route path="/support" element={<AdminOnlyAccountRedirect><SupportChatPage /></AdminOnlyAccountRedirect>} />
@@ -86,6 +89,7 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ConnectionStatusBanner />
       <AppContent />
     </BrowserRouter>
   )

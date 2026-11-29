@@ -26,6 +26,12 @@ import { getSupabase, isSupabaseConfigured } from '@/lib/supabase'
 import { safeNextPath } from '@/lib/auth-redirect'
 import { getDeviceFingerprint, getExamTabId } from '@/lib/device'
 import { revokeExamTab } from '@/lib/exam-session-edge'
+import {
+  checkOfflineAuth,
+  clearOfflineAuthSnapshot,
+  readStoredAuthSession,
+  saveOfflineAuthSnapshot,
+} from '@/lib/offline-auth'
 
 import {
 
@@ -64,6 +70,9 @@ type AuthState = {
   deviceBlocked: string | null
 
   signOutWarning: string | null
+
+  /** Epoch ms until which access comes from the 24 h offline snapshot; null when verified online. */
+  offlineAccessUntil: number | null
 
   refreshProfile: () => Promise<void>
 
@@ -173,6 +182,16 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
 type SessionActivation = {
   error: string | null
   accessActive: boolean
+  /** The server could not be reached (offline / timeout): offline grace may apply. */
+  networkFailure?: boolean
+  /** The server answered and refused (blocked / unknown): offline grace must be erased. */
+  serverRefused?: boolean
+}
+
+/** auth-js keeps the session on retryable (network) refresh failures and reports this error. */
+function isRetryableAuthFailure(error: unknown): boolean {
+  if (isRecord(error) && (error.name === 'AuthRetryableFetchError' || error.status === 0)) return true
+  return isTransientNetworkFailure(error)
 }
 
 async function fetchCurrentAccountEntitlement(): Promise<CurrentAccountEntitlement | null> {
@@ -248,6 +267,7 @@ async function activateSession(userId: string): Promise<SessionActivation> {
       return {
         error: `მოქმედი Auth სესიის შემოწმება ვერ მოხერხდა: ${authError.message}`,
         accessActive: false,
+        networkFailure: isRetryableAuthFailure(authError),
       }
     }
     if (
@@ -268,15 +288,19 @@ async function activateSession(userId: string): Promise<SessionActivation> {
     ])
     if (error) {
       console.error('activate_current_session RPC failed:', error)
+      const networkFailure = isTransientNetworkFailure(error)
       return {
         error: `სესიის გააქტიურება ვერ მოხერხდა: ${error.message}`,
         accessActive: false,
+        networkFailure,
+        serverRefused: !networkFailure,
       }
     }
     if (typeof data !== 'object' || data === null || Array.isArray(data)) {
       return {
         error: 'სერვერმა სესიის გააქტიურებაზე არასწორი პასუხი დააბრუნა.',
         accessActive: false,
+        serverRefused: true,
       }
     }
     if (
@@ -293,11 +317,12 @@ async function activateSession(userId: string): Promise<SessionActivation> {
       'message' in data &&
       typeof data.message === 'string'
     ) {
-      return { error: data.message, accessActive: false }
+      return { error: data.message, accessActive: false, serverRefused: true }
     }
     return {
       error: 'სერვერმა სესიის გააქტიურებაზე უცნობი სტატუსი დააბრუნა.',
       accessActive: false,
+      serverRefused: true,
     }
   } catch (err) {
     console.error('activateSession error:', err)
@@ -307,6 +332,7 @@ async function activateSession(userId: string): Promise<SessionActivation> {
         ? 'სესიის გააქტიურების პასუხის მიღების დრო ამოიწურა. სცადეთ ხელახლა.'
         : `სესიის გააქტიურება ვერ მოხერხდა: ${message}`,
       accessActive: false,
+      networkFailure: message === 'timeout' || isTransientNetworkFailure(err),
     }
   } finally {
     if (timeoutId !== undefined) clearTimeout(timeoutId)
@@ -353,6 +379,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [trialExpired, setTrialExpired] = useState(false)
 
+  /** Set while access is granted from the offline snapshot (epoch ms when it ends). */
+  const [offlineAccessUntilMs, setOfflineAccessUntilMs] = useState<number | null>(null)
+
   useEffect(() => {
     if (profile?.subscription_status !== 'trial' || !profile.subscription_expires_at) {
       setTrialExpired(false)
@@ -380,6 +409,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signedOutLocallyRef = useRef(false)
   const signOutInProgressRef = useRef(false)
 
+  /**
+   * Grants access from the offline snapshot when the server cannot be reached. Returns false
+   * (and changes nothing) when there is no valid snapshot for this user and device.
+   */
+  const applyOfflineAccess = useCallback((userId: string): boolean => {
+    const check = checkOfflineAuth(userId, getDeviceFingerprint())
+    if (!check.ok) return false
+    loadedProfileUserIdRef.current = userId
+    activatedUserIdRef.current = null // no server heartbeats while offline
+    setProfile(check.snapshot.profile)
+    setEntitlement(check.snapshot.entitlement)
+    setEntitlementStatusUnavailable(check.snapshot.entitlement === null)
+    setServerAccess(true)
+    setDeviceBlocked(null)
+    setOfflineAccessUntilMs(check.until)
+    return true
+  }, [])
+
   const loadProfile = useCallback(async (userId: string) => {
     const lifecycleVersion = authLifecycleVersionRef.current
     const isCurrent = () =>
@@ -391,7 +438,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setDeviceBlocked(null)
       const activation = await activateSession(userId)
       if (!isCurrent()) return
+      if (activation.error && activation.networkFailure && applyOfflineAccess(userId)) {
+        return
+      }
       if (activation.error) {
+        // The server answered and refused: the last online result is no longer trustworthy.
+        if (activation.serverRefused) clearOfflineAuthSnapshot()
+        const offlineWindowPassed = activation.networkFailure && (() => {
+          const check = checkOfflineAuth(userId, getDeviceFingerprint(), { touch: false })
+          if (check.ok === true) return false
+          return check.reason === 'grace-expired' || check.reason === 'subscription-expired'
+        })()
+        if (offlineWindowPassed) {
+          activation.error = 'ოფლაინ წვდომის ვადა ამოიწურა. დაუკავშირდით ინტერნეტს, რომ ანგარიში ხელახლა შემოწმდეს.'
+        }
+        setOfflineAccessUntilMs(null)
         loadedProfileUserIdRef.current = null
         activatedUserIdRef.current = null
         setProfile(null)
@@ -409,6 +470,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!currentProfile) throw new Error('Profile not found')
       } catch (error) {
         if (!isCurrent()) return
+        if (isTransientNetworkFailure(error) && applyOfflineAccess(userId)) return
         console.error('Profile loading failed:', error)
         loadedProfileUserIdRef.current = null
         activatedUserIdRef.current = null
@@ -431,6 +493,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setEntitlementStatusUnavailable(currentEntitlement === null)
       } catch (error) {
         if (!isCurrent()) return
+        if (isTransientNetworkFailure(error) && applyOfflineAccess(userId)) return
         console.error('Account entitlement loading failed:', error)
         activatedUserIdRef.current = null
         setServerAccess(false)
@@ -442,17 +505,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       activatedUserIdRef.current = userId
       setDeviceBlocked(null)
-      setServerAccess(
+      setOfflineAccessUntilMs(null)
+      const accessGranted =
         activation.accessActive &&
-        (currentEntitlement === null || currentEntitlement.accessActive),
-      )
+        (currentEntitlement === null || currentEntitlement.accessActive)
+      setServerAccess(accessGranted)
+      // Remember only a fully verified, entitled result; anything else erases the snapshot.
+      if (accessGranted) {
+        saveOfflineAuthSnapshot({
+          userId,
+          deviceFingerprint: getDeviceFingerprint(),
+          profile: currentProfile,
+          entitlement: currentEntitlement,
+        })
+      } else {
+        clearOfflineAuthSnapshot()
+      }
     } finally {
       if (isCurrent()) {
         setDeviceBinding(false)
         setProfileReady(true)
       }
     }
-  }, [])
+  }, [applyOfflineAccess])
 
 
 
@@ -524,9 +599,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const {
 
-          data: { session: initialSession },
+          data: { session: loadedSession },
+          error: initialSessionError,
 
         } = await supabase.auth.getSession()
+
+        // Offline cold start with an expired access token: auth-js keeps the session in storage
+        // but cannot refresh it. Use the stored session only when a valid offline snapshot exists
+        // for that same user on this device; the server check runs again once online.
+        let initialSession = loadedSession
+        if (!initialSession && initialSessionError && isRetryableAuthFailure(initialSessionError)) {
+          const stored = readStoredAuthSession(import.meta.env.VITE_SUPABASE_URL)
+          if (stored && checkOfflineAuth(stored.userId, getDeviceFingerprint(), { touch: false }).ok) {
+            initialSession = stored.raw as unknown as Session
+          }
+        }
 
         console.log('✅ AuthContext: Got session:', initialSession ? 'logged in' : 'not logged in')
 
@@ -600,6 +687,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       } else {
 
+        // Signed out (here, in another tab, or the refresh token was revoked): no offline access.
+        clearOfflineAuthSnapshot()
+        setOfflineAccessUntilMs(null)
         loadedProfileUserIdRef.current = null
         activatedUserIdRef.current = null
         setProfile(null)
@@ -656,6 +746,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   }, [loadProfile])
 
+  // Offline access lifecycle: re-verify with the server as soon as the network is back (and
+  // periodically while online, e.g. after a captive portal), and end access exactly when the
+  // offline grace or the subscription ends.
+  useEffect(() => {
+    const userId = session?.user.id
+    if (!userId || offlineAccessUntilMs === null) return
+    let mounted = true
+    const reverify = () => {
+      if (!mounted || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
+      void loadProfile(userId)
+    }
+    const expire = () => {
+      if (!mounted) return
+      if (applyOfflineAccess(userId)) return // still valid (e.g. timer fired early)
+      setOfflineAccessUntilMs(null)
+      setServerAccess(false)
+      setDeviceBlocked('ოფლაინ წვდომის ვადა ამოიწურა. დაუკავშირდით ინტერნეტს, რომ ანგარიში ხელახლა შემოწმდეს.')
+    }
+    const expiryTimer = window.setTimeout(expire, Math.max(0, offlineAccessUntilMs - Date.now()) + 50)
+    const retryTimer = window.setInterval(reverify, 60_000)
+    window.addEventListener('online', reverify)
+    return () => {
+      mounted = false
+      window.clearTimeout(expiryTimer)
+      window.clearInterval(retryTimer)
+      window.removeEventListener('online', reverify)
+    }
+  }, [session?.user.id, offlineAccessUntilMs, loadProfile, applyOfflineAccess])
+
   useEffect(() => {
     const userId = session?.user.id
     if (!userId || !profileReady || deviceBinding || activatedUserIdRef.current !== userId) return
@@ -685,10 +804,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const withinNetworkGrace = (error: unknown) =>
       isTransientNetworkFailure(error) && Date.now() - lastServerContactAt < NETWORK_GRACE_MS
+    // Past the short network grace: keep access from the 24 h offline snapshot instead of
+    // blocking, but only for a network failure and only with a valid snapshot.
+    const offlineFallback = (error: unknown) =>
+      mounted && isTransientNetworkFailure(error) && applyOfflineAccess(userId)
 
     const signOutRevokedSession = async () => {
       if (!mounted || sessionRevoked) return
       sessionRevoked = true
+      clearOfflineAuthSnapshot()
+      setOfflineAccessUntilMs(null)
       activatedUserIdRef.current = null
       setServerAccess(false)
       setDeviceBlocked('თქვენი სესია დასრულებულია. გთხოვთ, ხელახლა შეხვიდეთ.')
@@ -712,7 +837,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const reactivateCurrentSession = async () => {
       const activation = await activateSession(userId)
       if (!mounted) return
+      if (activation.error && activation.networkFailure && applyOfflineAccess(userId)) return
       if (activation.error) {
+        if (activation.serverRefused) clearOfflineAuthSnapshot()
         setServerAccess(false)
         setDeviceBlocked(activation.error)
         return
@@ -750,6 +877,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn('Current device activity heartbeat skipped during a temporary network failure:', error)
           return
         }
+        if (offlineFallback(error)) return
         console.error('Current device activity heartbeat failed:', error)
         if (mounted) {
           setServerAccess(false)
@@ -854,6 +982,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn('Session revalidation skipped during a temporary network failure:', sessionResult.error)
           return
         }
+        if (sessionResult.error && offlineFallback(sessionResult.error)) return
 
         if (sessionResult.error || sessionResult.data !== true) {
           if (sessionResult.error) console.error('Session revalidation failed:', sessionResult.error)
@@ -872,8 +1001,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(currentProfile)
         setEntitlement(currentEntitlement)
         setEntitlementStatusUnavailable(currentEntitlement === null)
+        let accessNow: boolean
         if (currentEntitlement) {
-          setServerAccess(currentEntitlement.accessActive)
+          accessNow = currentEntitlement.accessActive
         } else {
           const { data: existingAccess, error: existingAccessError } = await supabase.rpc(
             'has_active_access',
@@ -882,15 +1012,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (existingAccessError || typeof existingAccess !== 'boolean') {
             throw existingAccessError ?? new Error('Invalid has_active_access response')
           }
-          setServerAccess(existingAccess)
+          accessNow = existingAccess
         }
+        setServerAccess(accessNow)
         setDeviceBlocked(null)
+        setOfflineAccessUntilMs(null)
         lastServerContactAt = Date.now()
+        // Keep the offline snapshot fresh during long online sessions (or erase it).
+        if (accessNow) {
+          saveOfflineAuthSnapshot({
+            userId,
+            deviceFingerprint: getDeviceFingerprint(),
+            profile: currentProfile,
+            entitlement: currentEntitlement,
+          })
+        } else {
+          clearOfflineAuthSnapshot()
+        }
       } catch (error) {
         if (withinNetworkGrace(error)) {
           console.warn('Server access revalidation skipped during a temporary network failure:', error)
           return
         }
+        if (offlineFallback(error)) return
         console.error('Server access revalidation failed:', error)
         if (mounted) {
           loadedProfileUserIdRef.current = null
@@ -939,7 +1083,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onVisibilityChange)
       if (revocationChannel) void supabase.removeChannel(revocationChannel)
     }
-  }, [session?.user.id, profileReady, deviceBinding])
+  }, [session?.user.id, profileReady, deviceBinding, applyOfflineAccess])
 
 
 
@@ -952,6 +1096,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let activeSessionMatch: boolean | null = null
     let activeSessionCheckError: ReturnType<typeof getSessionDiagnosticError> | null = null
     setSignOutWarning(null)
+    clearOfflineAuthSnapshot()
+    setOfflineAccessUntilMs(null)
     setSession(null)
     setProfile(null)
     setEntitlement(null)
@@ -1298,6 +1444,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       signOutWarning,
 
+      offlineAccessUntil: offlineAccessUntilMs,
+
       refreshProfile,
 
       selectPlan,
@@ -1332,6 +1480,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       deviceBlocked,
 
       signOutWarning,
+
+      offlineAccessUntilMs,
 
       refreshProfile,
 
