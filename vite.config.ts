@@ -4,6 +4,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
 import { installPageMeta } from './vite-plugins/install-page-meta.js'
 
+// Offline map: the Telavi tiles ship with the app (public/cityroute-map/telavi-v1), so the
+// offline map is on by default. An external tile host can override this env at build time.
+// (Not in unit tests: they run with the plain online map unless a test sets it.)
+if (!process.env.VITEST && !process.env.VITE_OFFLINE_MAP_BASE_URL) {
+  process.env.VITE_OFFLINE_MAP_BASE_URL = '/cityroute-map'
+}
+
 export default defineConfig({
   define: {
     'import.meta.env.VERCEL_ENV': JSON.stringify(process.env.VERCEL_ENV ?? ''),

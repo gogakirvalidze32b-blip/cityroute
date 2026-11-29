@@ -1,8 +1,8 @@
 // Offline map source configuration (PWA Stage 4C).
 //
-// The tiles are NOT hosted yet. Until a host is approved and configured, the offline
-// map feature stays OFF and the app keeps using its current online map unchanged.
-// To enable it later, set VITE_OFFLINE_MAP_BASE_URL at build time to the folder that
+// The Telavi tiles ship with the app (public/cityroute-map/telavi-v1) and the build sets
+// VITE_OFFLINE_MAP_BASE_URL=/cityroute-map by default (vite.config). An external host can
+// replace it by setting VITE_OFFLINE_MAP_BASE_URL at build time to the folder that
 // contains the versioned map, e.g. https://tiles.cityroute.ge/cityroute-map
 // (expected layout: <base>/telavi-v1/manifest.json and <base>/telavi-v1/{z}/{x}/{y}.webp,
 // served with CORS `Access-Control-Allow-Origin` for the app origin).
@@ -33,12 +33,21 @@ export type OfflineMapSource = {
   mapId: string
 }
 
-/** Accepts https URLs, or http only for local development hosts; must end with /cityroute-map. */
-export function normalizeOfflineMapBaseUrl(raw: unknown): string | null {
+/**
+ * Accepts https URLs, or http only for local development hosts; must end with /cityroute-map.
+ * A bare path ("/cityroute-map") means the tiles ship with the app itself (public/cityroute-map)
+ * and resolves against the page origin.
+ */
+export function normalizeOfflineMapBaseUrl(
+  raw: unknown,
+  origin: string | null = typeof window !== 'undefined' ? window.location.origin : null,
+): string | null {
   if (typeof raw !== 'string' || raw.trim() === '') return null
+  const value = raw.trim()
+  if (value.startsWith('/') && !origin) return null
   let url: URL
   try {
-    url = new URL(raw.trim())
+    url = value.startsWith('/') ? new URL(value, origin as string) : new URL(value)
   } catch {
     return null
   }

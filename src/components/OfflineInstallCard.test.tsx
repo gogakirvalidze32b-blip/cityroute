@@ -50,6 +50,7 @@ describe('OfflineInstallCard (Offline Materials)', () => {
     expect(card).toHaveTextContent('დააინსტალირე აპი ტელეფონში სწრაფი და მარტივი გამოყენებისთვის.')
     expect(within(card).getAllByRole('button')).toHaveLength(1)
     expect(within(card).getByRole('button', { name: /აპის ინსტალაცია/ })).toBeEnabled()
+    expect(within(card).getByRole('link', { name: /cityroute\.ge\/install/ })).toHaveAttribute('href', 'https://cityroute.ge/install')
   })
 
   it('one tap calls the real prompt(); after acceptance the card switches to "already installed"', async () => {
@@ -73,12 +74,20 @@ describe('OfflineInstallCard (Offline Materials)', () => {
     expect(screen.getByRole('button', { name: /აპის ინსტალაცია/ })).toBeInTheDocument()
   })
 
-  it('no direct prompt in this browser: only then shows two short steps', async () => {
+  it('Android card says Android and also carries the one-line iPhone note', () => {
+    setDevice(UA.android)
+    render(<OfflineInstallCard />)
+    const card = screen.getByTestId('offline-install')
+    expect(within(card).getByRole('button', { name: /აპის ინსტალაცია \(Android\)/ })).toBeInTheDocument()
+    expect(card).toHaveTextContent('iPhone: გახსენი Safari-ში → გაზიარება ⬆ → „Add to Home Screen“.')
+  })
+
+  it('no direct prompt in this browser: one short line, never a step dialog', async () => {
     setDevice(UA.samsung)
     render(<OfflineInstallCard />)
     fireEvent.click(screen.getByRole('button', { name: /აპის ინსტალაცია/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'CityRoute-ის ინსტალაცია — Samsung Internet' }, { timeout: 4000 })
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(2)
+    expect(await screen.findByText(/პირდაპირ ინსტალაციას არ გვთავაზობს/, undefined, { timeout: 4000 })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('already installed (running as the app): shows the installed state', () => {
@@ -89,19 +98,25 @@ describe('OfflineInstallCard (Offline Materials)', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it.each([['iPhone', UA.iphone, 5], ['Windows desktop', UA.windows, 0]])('%s: no install card', (_name, ua, touch) => {
-    setDevice(ua, touch)
+  it('iPhone: the card shows the iPhone note and no install button (iOS has no prompt)', () => {
+    setDevice(UA.iphone)
+    render(<OfflineInstallCard />)
+    const card = screen.getByTestId('offline-install')
+    expect(card).toHaveTextContent('iPhone: გახსენი Safari-ში')
+    expect(within(card).queryByRole('button')).toBeNull()
+  })
+
+  it('Windows desktop: no install card', () => {
+    setDevice(UA.windows, 0)
     render(<OfflineInstallCard />)
     fireInstallPrompt()
     expect(screen.queryByTestId('offline-install')).toBeNull()
   })
 
-  it('sits inside the Offline Materials section next to the map and voice cards', async () => {
+  it('sits at the top of the Offline Materials section', () => {
     setDevice(UA.android)
     render(<OfflineMaterialsSection />)
-    const grid = screen.getByTestId('offline-materials').querySelector('.offline-materials__grid')!
-    expect(within(grid as HTMLElement).getByTestId('offline-install')).toBeInTheDocument()
-    expect(await within(grid as HTMLElement).findByTestId('offline-audio')).toBeInTheDocument()
-    expect(within(grid as HTMLElement).getByTestId('offline-map-unavailable')).toBeInTheDocument()
+    const stack = screen.getByTestId('offline-materials').querySelector('.offline-materials__stack')!
+    expect((stack.firstElementChild as HTMLElement).dataset.testid).toBe('offline-install')
   })
 })

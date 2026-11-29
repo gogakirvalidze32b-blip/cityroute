@@ -3,7 +3,6 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-rou
 import { AppBrand } from '@/components/AppBrand'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
 import { OfflineMaterialsSection } from '@/components/OfflineMaterialsSection'
-import { AndroidInstallCard } from '@/components/AndroidInstallCard'
 import '@/styles/home-page.css'
 import { getOfflineMapSource } from '@/lib/offline-map-config'
 import { LoginView } from '@/pages/LoginPage'
@@ -36,8 +35,6 @@ function PreviewDemoHomePage() {
         <AppBrand />
         <p className="tag" role="status">DEMO · ადგილობრივი მონაცემები · სინთეზური მომხმარებელი</p>
       </header>
-
-      <AndroidInstallCard />
 
       <div className="route-list" data-testid="demo-route-list">
         {routes.map((route, index) => (

@@ -9,7 +9,7 @@
   },
   "rewrites": [
     {
-      "source": "/((?!audio/).*)",
+      "source": "/((?!audio/|cityroute-map/).*)",
       "destination": "/index.html"
     }
   ]

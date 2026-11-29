@@ -1,75 +1,108 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TELAVI_ROUTES_FALLBACK } from '@/data/telavi-routes'
+import { selectableRoutes } from '@/data/selectable-routes'
+
+const routes = selectableRoutes(TELAVI_ROUTES_FALLBACK)
+const slugs = routes.map((r) => r.slug)
+const statusAll = (state: string) =>
+  Object.fromEntries(slugs.map((s) => [s, { state, total: 10, missing: state === 'downloaded' ? 0 : 10, appShellCached: true }]))
 
 const lib = vi.hoisted(() => ({
-  check: vi.fn(async (_route: { slug: string }) => ({ state: 'not-downloaded', total: 12, missing: 12, appShellCached: true }) as unknown),
-  download: vi.fn(async (_route: unknown, onProgress?: (p: { done: number; total: number }) => void) => {
-    onProgress?.({ done: 6, total: 12 })
-    return { state: 'downloaded', total: 12, missing: 0, appShellCached: true }
-  }),
-  remove: vi.fn(async () => 2_097_152),
+  check: vi.fn(),
+  downloadAll: vi.fn(),
+  deleteAll: vi.fn(async () => 9_751_756),
 }))
 vi.mock('@/lib/offline-routes', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/offline-routes')>()),
-  checkOfflineRoute: lib.check,
-  downloadOfflineRoute: lib.download,
-  deleteOfflineRoute: lib.remove,
+  checkAllOfflineRoutes: lib.check,
+  downloadAllOfflineRoutes: lib.downloadAll,
+  deleteAllOfflineRoutes: lib.deleteAll,
 }))
 
 import { OfflineRoutesCard } from './OfflineRoutesCard'
 
-const routes = TELAVI_ROUTES_FALLBACK.filter((r) => ['route-1', 'route-2'].includes(r.slug))
+describe('OfflineRoutesCard — all routes with one button', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    lib.check.mockResolvedValue({ routes: statusAll('not-downloaded'), allReady: false, map: 'not-configured' })
+  })
 
-describe('OfflineRoutesCard', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('lists every route separately with PIN/voice counts and its own download button', async () => {
+  it('has exactly one download button and a status row for each of the four routes', async () => {
     render(<OfflineRoutesCard routes={routes} />)
+    const card = await screen.findByTestId('offline-routes')
+    expect(routes).toHaveLength(4)
+    await waitFor(() => expect(within(card).getAllByRole('button')).toHaveLength(1))
+    expect(within(card).getByRole('button', { name: /ყველა აუდიოს და მარშრუტის ჩამოტვირთვა/ })).toBeEnabled()
     for (const route of routes) {
-      const row = await screen.findByTestId(`offline-route-${route.slug}`)
-      expect(row).toHaveTextContent(route.name_ka)
-      expect(row).toHaveTextContent(`${route.pins.length} PIN`)
-      expect(row).toHaveTextContent('არ არის ჩამოტვირთული')
-      expect(within(row).getByRole('button', { name: /ჩამოტვირთვა/ })).toBeEnabled()
+      expect(within(card).getByTestId(`offline-route-${route.slug}`)).toHaveTextContent(route.name_ka)
+      expect(within(card).getByTestId(`offline-route-${route.slug}`)).toHaveTextContent('არ არის ჩამოტვირთული')
     }
   })
 
-  it('downloads one route with progress and then shows "ჩამოტვირთულია"', async () => {
+  it('shows overall progress (files, %) and per-route status during the download, then "all four ready"', async () => {
+    let finish!: (value: unknown) => void
+    lib.downloadAll.mockImplementation((_routes: unknown, onProgress: (p: unknown) => void) => {
+      onProgress({ done: 20, total: 40, routes: { [slugs[0]]: 'ready', [slugs[1]]: 'downloading', [slugs[2]]: 'waiting', [slugs[3]]: 'waiting' }, map: 'not-configured' })
+      return new Promise((resolve) => { finish = resolve })
+    })
     render(<OfflineRoutesCard routes={routes} />)
-    const row = await screen.findByTestId('offline-route-route-2')
-    fireEvent.click(within(row).getByRole('button', { name: /ჩამოტვირთვა/ }))
-    await waitFor(() => expect(lib.download).toHaveBeenCalledOnce())
-    expect(lib.download.mock.calls[0][0]).toMatchObject({ slug: 'route-2' })
-    expect(await within(row).findByText(/ჩამოტვირთულია/)).toBeInTheDocument()
-    expect(within(row).getByRole('button', { name: 'წაშლა' })).toBeInTheDocument()
-    // The other route is untouched.
-    expect(await screen.findByTestId('offline-route-route-1')).toHaveTextContent('არ არის ჩამოტვირთული')
+    const card = await screen.findByTestId('offline-routes')
+    fireEvent.click(await within(card).findByRole('button', { name: /ყველა აუდიოს და მარშრუტის ჩამოტვირთვა/ }))
+    expect(await within(card).findByText('20/40 ფაილი · 50%')).toBeInTheDocument()
+    expect(within(card).getByTestId(`offline-route-${slugs[0]}`)).toHaveTextContent('მზადაა')
+    expect(within(card).getByTestId(`offline-route-${slugs[1]}`)).toHaveTextContent('იტვირთება')
+    expect(within(card).getByTestId(`offline-route-${slugs[2]}`)).toHaveTextContent('რიგშია')
+
+    finish({ routes: statusAll('downloaded'), allReady: true, map: 'not-configured' })
+    expect(await within(card).findByText(/ოთხივე მარშრუტი მზადაა ოფლაინ გამოყენებისთვის/)).toBeInTheDocument()
+    for (const slug of slugs) expect(within(card).getByTestId(`offline-route-${slug}`)).toHaveTextContent('მზადაა')
+    expect(within(card).queryByRole('button', { name: /ყველა აუდიოს და მარშრუტის ჩამოტვირთვა/ })).toBeNull()
+    expect(within(card).getByRole('button', { name: 'ყველა ოფლაინ მასალის წაშლა' })).toBeInTheDocument()
   })
 
-  it('a changed route offers "განახლება"; delete frees space and reports it', async () => {
-    lib.check.mockImplementation(async (route: { slug: string }) =>
-      route.slug === 'route-1'
-        ? { state: 'outdated', total: 30, missing: 0, appShellCached: true }
-        : { state: 'downloaded', total: 12, missing: 0, appShellCached: true })
+  it('changed routes offer one update button; delete-all removes everything and reports freed space', async () => {
+    lib.check.mockResolvedValueOnce({ routes: { ...statusAll('downloaded'), [slugs[2]]: { state: 'outdated', total: 10, missing: 0, appShellCached: true } }, allReady: false, map: 'not-configured' })
     render(<OfflineRoutesCard routes={routes} />)
-    const outdated = await screen.findByTestId('offline-route-route-1')
-    expect(await within(outdated).findByText('განახლება ხელმისაწვდომია')).toBeInTheDocument()
-    expect(within(outdated).getByRole('button', { name: /განახლება/ })).toBeInTheDocument()
-
-    const done = await screen.findByTestId('offline-route-route-2')
-    lib.check.mockImplementation(async () => ({ state: 'not-downloaded', total: 12, missing: 12, appShellCached: true }))
-    fireEvent.click(await within(done).findByRole('button', { name: 'წაშლა' }))
-    await waitFor(() => expect(lib.remove).toHaveBeenCalledOnce())
-    expect(await within(done).findByText(/გათავისუფლდა 2\.0 MB/)).toBeInTheDocument()
+    const card = await screen.findByTestId('offline-routes')
+    expect(await within(card).findByRole('button', { name: /ყველა აუდიოს და მარშრუტის განახლება/ })).toBeInTheDocument()
+    expect(within(card).getByTestId(`offline-route-${slugs[2]}`)).toHaveTextContent('განახლება საჭიროა')
+    fireEvent.click(within(card).getByRole('button', { name: 'ყველა ოფლაინ მასალის წაშლა' }))
+    await waitFor(() => expect(lib.deleteAll).toHaveBeenCalledOnce())
+    expect(await within(card).findByText(/გათავისუფლდა 9\.3 MB/)).toBeInTheDocument()
   })
 
-  it('offline: no download possible, says so (downloaded routes keep working)', async () => {
+  it('offline: the button is disabled and says why', async () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     render(<OfflineRoutesCard routes={routes} />)
-    const row = await screen.findByTestId('offline-route-route-2')
-    expect(within(row).getByRole('button', { name: /ჩამოტვირთვა/ })).toBeDisabled()
-    expect(row).toHaveTextContent('ინტერნეტი არ არის')
+    const card = await screen.findByTestId('offline-routes')
+    await waitFor(() => expect(within(card).getByRole('button', { name: /ყველა აუდიოს და მარშრუტის ჩამოტვირთვა/ })).toBeDisabled())
+    expect(card).toHaveTextContent('ინტერნეტი არ არის')
     onLine.mockRestore()
+  })
+
+  it('voice files stored but the offline map missing: no route shows "ready", one update button', async () => {
+    lib.check.mockResolvedValue({ routes: statusAll('downloaded'), allReady: false, map: 'missing' })
+    render(<OfflineRoutesCard routes={routes} />)
+    const card = await screen.findByTestId('offline-routes')
+    expect(await within(card).findByRole('button', { name: /ყველა აუდიოს და მარშრუტის განახლება/ })).toBeInTheDocument()
+    for (const slug of slugs) expect(within(card).getByTestId(`offline-route-${slug}`)).toHaveTextContent('ნაწილობრივ')
+    expect(card).not.toHaveTextContent('✓ მზადაა')
+    expect(card).toHaveTextContent('ტელავის რუკა')
+  })
+
+  it('files stored but no active service worker: never shows "ready", no pointless download button', async () => {
+    lib.check.mockResolvedValue({
+      routes: Object.fromEntries(slugs.map((s) => [s, { state: 'app-pending', total: 10, missing: 0, appShellCached: false }])),
+      allReady: false,
+      map: 'not-configured',
+    })
+    render(<OfflineRoutesCard routes={routes} />)
+    const card = await screen.findByTestId('offline-routes')
+    expect(await within(card).findByText(/აპი ოფლაინ რეჟიმისთვის ჯერ არ არის მზად/)).toBeInTheDocument()
+    expect(card).not.toHaveTextContent('მზადაა')
+    expect(card).not.toHaveTextContent('ოთხივე მარშრუტი მზადაა')
+    for (const slug of slugs) expect(within(card).getByTestId(`offline-route-${slug}`)).toHaveTextContent('აპი ჯერ არ არის მზად')
+    expect(within(card).queryByRole('button', { name: /ყველა აუდიოს და მარშრუტის/ })).toBeNull()
   })
 })

@@ -99,6 +99,24 @@ describe('offline map configuration', () => {
     })
   })
 
+  it('a bare path means tiles shipped with the app (same origin)', () => {
+    expect(normalizeOfflineMapBaseUrl('/cityroute-map', 'https://cityroute.ge')).toBe('https://cityroute.ge/cityroute-map')
+    expect(normalizeOfflineMapBaseUrl('/cityroute-map', 'http://127.0.0.1:5186')).toBe('http://127.0.0.1:5186/cityroute-map')
+    expect(normalizeOfflineMapBaseUrl('/cityroute-map', 'http://example.com')).toBeNull() // plain http only locally
+    expect(normalizeOfflineMapBaseUrl('/other', 'https://cityroute.ge')).toBeNull()
+    expect(normalizeOfflineMapBaseUrl('/cityroute-map', null)).toBeNull()
+  })
+
+  it('the app ships the telavi-v1 tiles and manifest the downloader expects', async () => {
+    const { existsSync, readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const dir = join(process.cwd(), 'public', 'cityroute-map', 'telavi-v1')
+    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
+    expect(manifest.id).toBe('telavi-v1')
+    const missing = (manifest.tiles as Array<[number, number, number]>).filter(([z, x, y]) => !existsSync(join(dir, `${z}`, `${x}`, `${y}.webp`)))
+    expect(missing).toEqual([])
+  })
+
   it('accepts only https (or local http) URLs ending in /cityroute-map', () => {
     expect(normalizeOfflineMapBaseUrl('http://tiles.example.com/cityroute-map')).toBeNull()
     expect(normalizeOfflineMapBaseUrl('https://tiles.example.com/other')).toBeNull()

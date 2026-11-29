@@ -3,9 +3,7 @@ import { useState } from 'react'
 
 import { AppBrand } from '@/components/AppBrand'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
-import { InstallAppButton } from '@/components/InstallAppButton'
 import { OfflineMaterialsSection } from '@/components/OfflineMaterialsSection'
-import { AndroidInstallCard } from '@/components/AndroidInstallCard'
 import '@/styles/home-page.css'
 import { useAuth } from '@/context/AuthContext'
 import { SupportButton } from '@/components/support/SupportLinks'
@@ -77,8 +75,6 @@ export function HomePage() {
         )}
       </header>
 
-      <AndroidInstallCard />
-
       <div className="route-list" data-testid="home-route-list">
         {visibleRoutes.map((route, index) => (
           <Link
@@ -139,8 +135,6 @@ export function HomePage() {
           {routeSourceLabel(source)}
         </p>
         <SupportButton />
-        {/* Android gets the install block above; this keeps iPhone/iPad instructions. */}
-        <InstallAppButton platforms={['ios']} />
         {signOutError && <p role="alert">{signOutError}</p>}
         <button type="button" className="home-signout" onClick={() => void handleSignOut()}>
           გასვლა

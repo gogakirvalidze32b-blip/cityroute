@@ -46,6 +46,7 @@
 .page.home-page:has(.offline-materials[open]) .route-list { flex: 0 0 auto; overflow: visible; }
 .page.home-page:has(.offline-materials[open]) .route-card { flex: 0 0 auto; }
 
+.offline-materials__stack { display: grid; gap: 10px; grid-template-columns: 1fr; }
 .offline-materials__grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
 @media (min-width: 720px) { .offline-materials__grid { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
 
@@ -61,10 +62,25 @@
 .offline-routes__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 @media (min-width: 720px) { .offline-routes__list { grid-template-columns: 1fr 1fr; } }
 .offline-routes__row {
-  display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; min-width: 0;
-  padding: 10px 11px; border-radius: 12px; border: 1px solid rgba(99, 174, 197, 0.28); background: rgba(6, 25, 39, 0.55);
+  display: flex; justify-content: space-between; gap: 10px; align-items: center; min-width: 0;
+  padding: 9px 11px; border-radius: 12px; border: 1px solid rgba(99, 174, 197, 0.28); background: rgba(6, 25, 39, 0.55);
 }
-.offline-routes__row.is-ready { border-color: rgba(0, 214, 192, 0.55); }
+.offline-routes__row strong { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.offline-routes__row--ready { border-color: rgba(0, 214, 192, 0.55); }
+.offline-routes__row--downloading { border-color: rgba(47, 240, 216, 0.6); box-shadow: 0 0 0 1px rgba(47, 240, 216, 0.15) inset; }
+.offline-routes .offline-routes__chip--ready { color: #06212e; background: #45e0cc; border-color: #45e0cc; }
+.offline-routes .offline-routes__chip--downloading { color: #04231f; background: #7ff3e3; border-color: #7ff3e3; animation: offline-routes-pulse 1.2s ease-in-out infinite; }
+.offline-routes .offline-routes__chip--waiting { color: #9fc0cc; }
+.offline-routes .offline-routes__chip--outdated { color: #3a2a00; background: #f4c95d; border-color: #f4c95d; }
+.offline-routes .offline-routes__chip--incomplete { color: #2a1602; background: #f4a14a; border-color: #f4a14a; }
+.offline-routes .offline-routes__chip--app-pending { color: #3a2a00; background: #f4c95d; border-color: #f4c95d; }
+@keyframes offline-routes-pulse { 50% { opacity: 0.6; } }
+.offline-routes__done {
+  margin: 0; padding: 10px 12px; color: #d4fff6; font-size: 13px; font-weight: 700; line-height: 1.45;
+  border-radius: 12px; background: rgba(0, 214, 192, 0.14); border: 1px solid rgba(0, 214, 192, 0.45);
+}
+.offline-routes.is-ready .offline-routes__icon { color: #06212e; background: #45e0cc; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .offline-routes__chip--downloading { animation: none; } }
 .offline-routes__info { display: grid; gap: 2px; min-width: 0; }
 .offline-routes__info strong { font-size: 14px; }
 .offline-routes__meta { color: #9fc0cc; font-size: 11.5px; }
@@ -72,7 +88,6 @@
   justify-self: end; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; border-radius: 999px;
   color: #cfe2ea; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
 }
-.offline-routes__chip--downloaded { color: #06212e; background: #45e0cc; border-color: #45e0cc; }
 .offline-routes__chip--outdated { color: #3a2a00; background: #f4c95d; border-color: #f4c95d; }
 .offline-routes__chip--incomplete { color: #2a1602; background: #f4a14a; border-color: #f4a14a; }
 .offline-routes__progress { grid-column: 1 / -1; display: grid; gap: 3px; }
@@ -117,6 +132,12 @@
 .offline-install__button:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 8px 22px rgba(0, 214, 192, 0.3); }
 .offline-install__button:disabled { opacity: 0.7; cursor: progress; }
 .offline-install__button:focus-visible { outline: 3px solid #eaf6fb; outline-offset: 2px; }
+.offline-install__ios { margin: 8px 0 0; color: #cfe2ea; font-size: 12.5px; line-height: 1.45; text-align: center; }
+.offline-install__link {
+  display: block; margin-top: 8px; color: #7ff3e3; font-size: 12.5px; font-weight: 600; text-align: center;
+  text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere;
+}
+.offline-install__link:focus-visible { outline: 2px solid #eaf6fb; outline-offset: 2px; border-radius: 4px; }
 
 .offline-materials__note { margin: 0; color: #8fb0be; font-size: 11.5px; line-height: 1.5; }
 
