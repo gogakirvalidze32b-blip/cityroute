@@ -29,10 +29,7 @@ export function ForgotPasswordPage() {
 
       if (resetError) {
         console.error('Password reset error:', resetError)
-        
-        // Don't reveal if email exists or not (security best practice)
-        // Always show success message
-        setSuccess(true)
+        setError('ელფოსტის გაგზავნა ვერ მოხერხდა. შეამოწმეთ კავშირი და სცადეთ თავიდან.')
         return
       }
 
@@ -97,7 +94,7 @@ export function ForgotPasswordPage() {
               placeholder="your@email.com"
             />
           </label>
-          {error && <p className="error-text">{error}</p>}
+          {error && <p className="error-text" role="alert">{error}</p>}
           <button type="submit" className="primary" disabled={submitting}>
             {submitting ? 'იგზავნება...' : 'გაგზავნა'}
           </button>
