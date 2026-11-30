@@ -1764,7 +1764,7 @@ button:disabled {
   width: clamp(42px, 9vh, 68px);
   height: clamp(42px, 9vh, 68px);
   fill: none;
-  stroke: #111827;
+  stroke: #FFFFFF;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 5;

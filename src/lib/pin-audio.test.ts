@@ -4,6 +4,7 @@ import {
   AUDIO_RELIABLE_TRIGGER_DISTANCE_M,
   AUDIO_SPECIAL_TRIGGER_DISTANCE_M,
   AUDIO_TRIGGER_DISTANCE_M,
+  ROUTE_4_PIN25_TRIGGER_DISTANCE_M,
   audioHeadingOk,
   decidePinAudio,
   pinAudioApproachWindowMeters,
@@ -23,6 +24,9 @@ import {
   type TimedFix,
 } from './pin-audio.ts'
 import { distanceToPinMeters } from '@/lib/gps'
+import { TELAVI_ROUTES_FALLBACK } from '@/data/telavi-routes'
+import { frozenPreparedGeometry, pinChainageTable } from '@/data/pin-chainage'
+import { projectPointToRoute } from '@/lib/pure-route-geometry'
 
 type Fix = { dists: number[]; ok?: boolean[] }
 
@@ -210,6 +214,29 @@ describe('final 300 m right-turn PIN audio', () => {
     expect(pinAudioTriggerDistanceMeters('route-3', 29)).toBe(AUDIO_TRIGGER_DISTANCE_M)
     expect(pinAudioTriggerDistanceMeters('route-2', 25)).toBe(AUDIO_TRIGGER_DISTANCE_M)
     expect(pinAudioTriggerDistanceMeters('route-2', 27)).toBe(AUDIO_TRIGGER_DISTANCE_M)
+  })
+
+  it('sets Route 4 PIN 25 to the exact R4 coordinates and 15 m trigger', () => {
+    const route = TELAVI_ROUTES_FALLBACK.find((item) => item.slug === 'route-4')!
+    const pin = route.pins.find((item) => item.sort_order === 25)!
+    expect(pin.lat).toBeCloseTo(41.922337, 8)
+    expect(pin.lng).toBeCloseTo(45.470504, 8)
+    expect(pin.radius_m).toBe(15)
+    expect(pin.trigger_distance_m).toBe(15)
+    expect(pinAudioTriggerDistanceMeters('route-4', 25)).toBe(
+      ROUTE_4_PIN25_TRIGGER_DISTANCE_M,
+    )
+    expect(pinAudioApproachWindowMeters('route-4', 25)).toBe(15)
+    const chainage = pinChainageTable('route-4')!.pins.find((item) => item.sort_order === 25)!
+    const projection = projectPointToRoute(frozenPreparedGeometry('route-4')!, [pin.lat, pin.lng])!
+    expect(chainage.chainage_m).toBe(6283.158)
+    expect(chainage.lead_m).toBe(15)
+    expect(projection.crossTrackMeters).toBeLessThan(0.01)
+    expect(chainage.chainage_m).toBeCloseTo(projection.chainageMeters, 3)
+    expect(chainage.chainage_m - chainage.lead_m).toBeCloseTo(
+      projection.chainageMeters - 15,
+      3,
+    )
   })
 
   it('widens only Route 4 PIN 21 to the reliable trigger distance', () => {

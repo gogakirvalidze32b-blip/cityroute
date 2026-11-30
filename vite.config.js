@@ -28,6 +28,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Enable the local preview demo's offline status/cache flow; ignored by production builds.
+      devOptions: { enabled: true },
       // NOTE: Vite loads this vite.config.js before vite.config.ts, so this is the
       // effective build config. Keep the manifest in sync with vite.config.ts.
       // PWA icons in public/icons (PNG 192/512, maskable 512, Apple touch 180) + the SVG favicon.

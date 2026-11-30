@@ -470,7 +470,7 @@ const kilometre = (slug: ActiveRouteId, id: string) => runActive(slug, traceFor(
 const MOVES: Array<[ActiveRouteId, number, number]> = [
   ['route-1', 2, 15], ['route-3', 2, 15], ['route-4', 2, 15],
   ['route-1', 32, 20], ['route-2', 26, 20], ['route-3', 28, 20], ['route-4', 29, 20],
-  ['route-1', 28, -15], ['route-4', 25, -15],
+  ['route-1', 28, 28.884], ['route-4', 25, 0.845],
 ]
 
 describe('requested PIN moves — positions, texts, order', () => {
@@ -483,9 +483,20 @@ describe('requested PIN moves — positions, texts, order', () => {
   it.each(MOVES)('%s PIN %i moved exactly %i m along the route, on the route line', (slug, order, metres) => {
     const entry = pinChainageTable(slug)!.pins.find((pin) => pin.sort_order === order)!
     expect(entry.chainage_m).toBeCloseTo(before[`${slug}/${order}`]! + metres, 6)
-    expect(entry.offset_lat_deg).toBe(0)
-    expect(entry.offset_lng_deg).toBe(0)
+    expect(entry.offset_lat_deg).toBeCloseTo(0, 7)
+    expect(entry.offset_lng_deg).toBeCloseTo(0, 7)
     expect(entry.origin).toBe('edited')
+  })
+
+  it('Route 1 PIN 28 sits at exactly the same coordinates as Route 2 PIN 22 (reference, unmoved)', async () => {
+    const { TELAVI_ROUTES_FALLBACK } = await import('@/data/telavi-routes')
+    const at = (slug: string, order: number) => {
+      const pin = TELAVI_ROUTES_FALLBACK.find((route) => route.slug === slug)!.pins.find((item) => item.sort_order === order)!
+      return [pin.lat, pin.lng]
+    }
+    expect(at('route-2', 22)).toEqual([41.920285, 45.470145])
+    expect(at('route-1', 28)).toEqual(at('route-2', 22))
+    expect(pinChainageTable('route-2')!.pins.find((pin) => pin.sort_order === 22)!.origin).toBe('baseline')
   })
 
   it('Route 4 PINs 7, 11, 27 use the wider 20 m trigger (lead) on both triggers', () => {

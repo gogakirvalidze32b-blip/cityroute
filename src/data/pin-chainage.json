@@ -220,10 +220,10 @@
    },
    {
     "sort_order": 28,
-    "chainage_m": 6241.391,
+    "chainage_m": 6285.275,
     "lead_m": 10,
-    "offset_lat_deg": 0,
-    "offset_lng_deg": 0,
+    "offset_lat_deg": -4.256989427631197e-9,
+    "offset_lng_deg": -3.0883946067206125e-8,
     "origin": "edited"
    },
    {
@@ -963,8 +963,8 @@
    },
    {
     "sort_order": 25,
-    "chainage_m": 6267.313,
-    "lead_m": 10,
+    "chainage_m": 6283.158,
+    "lead_m": 15,
     "offset_lat_deg": 0,
     "offset_lng_deg": 0,
     "origin": "edited"

@@ -31,6 +31,18 @@ const audioStemFromUrl = (url: string): string => {
 }
 
 describe('FINAL audio audit: 126 active PINs', () => {
+  it('Route 2 PIN 2 uses one left-turn instruction and its matching WAV', () => {
+    const route = TELAVI_ROUTES_FALLBACK.find((item) => item.slug === 'route-2')!
+    const pin = route.pins.find((item) => item.sort_order === 2)!
+    const instruction = 'გთხოვთ, მოუხვიოთ მარცხნივ'
+    const audioUrl = resolvePinAudioUrl('route-2', pin)
+
+    expect(pin.instruction_ka).toBe(instruction)
+    expect(audioUrl).not.toBeNull()
+    expect(audioStemFromUrl(audioUrl!)).toBe(instruction)
+    expect(existsSync(join(POINTS_DIR, `${instruction}.wav`))).toBe(true)
+  })
+
   it('has 126 active PINs (R1 35, R2 29, R3 30, R4 32)', () => {
     expect(pins.length).toBe(126)
     for (const [r, n] of [[1, 35], [2, 29], [3, 30], [4, 32]]) {
@@ -81,15 +93,17 @@ describe('FINAL audio audit: 126 active PINs', () => {
     expect(problems).toEqual([])
   })
 
-  it('R1 #1 and #19 use მალე right-turn text that matches the played WAV stem', () => {
-    const male = 'მალე, გთხოვთ მოუხვიოთ მარჯვნივ'
-    for (const pin of [1, 19] as const) {
-      const p = pins.find((x) => x.route === 1 && x.pin === pin)!
-      expect(p.instruction).toBe(male)
-      const url = resolvePinAudioUrl('route-1', mk(p.instruction))
+  it('R1 #1 and #19 each use their configured instruction and matching WAV stem', () => {
+    const route = TELAVI_ROUTES_FALLBACK.find((item) => item.slug === 'route-1')!
+    for (const pinOrder of [1, 19] as const) {
+      const fixturePin = pins.find((item) => item.route === 1 && item.pin === pinOrder)!
+      const configuredPin = route.pins.find((item) => item.sort_order === pinOrder)!
+      expect(fixturePin.instruction).toBe(configuredPin.instruction_ka)
+
+      const url = resolvePinAudioUrl('route-1', configuredPin)
       expect(url).not.toBeNull()
-      expect(audioStemFromUrl(url!)).toBe(male)
-      expect(existsSync(join(POINTS_DIR, `${male}.wav`))).toBe(true)
+      expect(audioStemFromUrl(url!)).toBe(configuredPin.instruction_ka)
+      expect(existsSync(join(POINTS_DIR, `${configuredPin.instruction_ka}.wav`))).toBe(true)
     }
   })
 

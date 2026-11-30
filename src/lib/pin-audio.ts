@@ -48,10 +48,16 @@ export const ROUTE_3_RELIABLE_SPEAK_ORDERS = new Set([
 ])
 /** Route 4 PINs that need the wider (20 m) trigger: #21, plus field-missed #7, #11, #27. */
 const ROUTE_4_RELIABLE_SPEAK_ORDERS = new Set([7, 11, 21, 27])
+/** PIN #25 uses a 15 m trigger at the marked turn position. */
+export const ROUTE_4_PIN25_TRIGGER_DISTANCE_M = 15
+const ROUTE_4_PIN25_SPEAK_ORDERS = new Set([25])
 
 export function pinAudioTriggerDistanceMeters(route: string, sortOrder: number): number {
   if (route === 'route-3' && ROUTE_3_RELIABLE_SPEAK_ORDERS.has(sortOrder)) {
     return AUDIO_RELIABLE_TRIGGER_DISTANCE_M
+  }
+  if (route === 'route-4' && ROUTE_4_PIN25_SPEAK_ORDERS.has(sortOrder)) {
+    return ROUTE_4_PIN25_TRIGGER_DISTANCE_M
   }
   if (route === 'route-4' && ROUTE_4_RELIABLE_SPEAK_ORDERS.has(sortOrder)) {
     return AUDIO_RELIABLE_TRIGGER_DISTANCE_M

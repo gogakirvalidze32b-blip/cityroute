@@ -73,9 +73,10 @@ function renderMap(
   userPos = initialPosition,
   nextPin: (typeof route.pins)[number] | null = null,
   heading = 0,
+  selectedRoute = route,
 ) {
   const view = render(
-    <ExamLiveMapLeaflet route={route} userPos={userPos} heading={heading} nextPin={nextPin} />,
+    <ExamLiveMapLeaflet route={selectedRoute} userPos={userPos} heading={heading} nextPin={nextPin} />,
   )
   const mapViewport = view.container.querySelector('.exam-live-map')
   if (mapViewport) {
@@ -480,6 +481,31 @@ describe('ExamLiveMapLeaflet camera', () => {
     expect(screen.getByTestId('next-maneuver').getAttribute('data-direction')).toBe('right')
     expect(screen.getByTestId('next-maneuver').querySelector('svg')).not.toBeNull()
     expect(markerPosition()).toEqual(initialPosition)
+  })
+
+  it.each([
+    ['left', 'გთხოვთ, მოუხვიოთ მარცხნივ'],
+    ['straight', 'გთხოვთ, იმოძრაოთ პირდაპირ'],
+  ] as const)('keeps the %s maneuver arrow aligned with its instruction', (direction, instruction) => {
+    const nextPin = { ...route.pins[0], instruction_ka: instruction }
+    renderMap(initialPosition, nextPin)
+
+    const card = screen.getByTestId('next-maneuver')
+    expect(card.getAttribute('data-direction')).toBe(direction)
+    expect(card.querySelector('svg')?.classList.contains('exam-live-map__maneuver-arrow')).toBe(true)
+  })
+
+  it('points Route 3 PIN 10 right while preserving its existing instruction text', () => {
+    const route3 = TELAVI_ROUTES_FALLBACK.find((item) => item.slug === 'route-3')!
+    const pin10 = route3.pins.find((pin) => pin.sort_order === 10)!
+    renderMap(route3.polyline[0], pin10, 0, route3)
+
+    const card = screen.getByTestId('next-maneuver')
+    expect(card.getAttribute('data-direction')).toBe('right')
+    expect(card.querySelector('svg path')?.getAttribute('d')).toBe(
+      'M12 43V22a10 10 0 0 1 10-10h15m-8-8 8 8-8 8',
+    )
+    expect(card.querySelector('strong')?.textContent).toContain('მარცხნივ')
   })
 
   it('does not invent a maneuver arrow when the instruction has no recognized direction', () => {

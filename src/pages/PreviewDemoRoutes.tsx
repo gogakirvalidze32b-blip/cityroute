@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { AppBrand } from '@/components/AppBrand'
+import { PreviewDemoConnectionStatusBanner } from '@/components/PreviewDemoConnectionStatusBanner'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
 import { OfflineMaterialsSection } from '@/components/OfflineMaterialsSection'
 import '@/styles/home-page.css'
@@ -172,11 +173,14 @@ function PreviewDemoRoutePage() {
 
 export function PreviewDemoRoutes() {
   return (
-    <Routes>
-      <Route path="/preview-demo" element={<PreviewDemoHomePage />} />
-      <Route path="/preview-demo/route/:slug" element={<PreviewDemoRoutePage />} />
-      <Route path="/preview-demo/login" element={<PreviewDemoLoginPage />} />
-      <Route path="*" element={<Navigate to="/preview-demo" replace />} />
-    </Routes>
+    <>
+      <PreviewDemoConnectionStatusBanner />
+      <Routes>
+        <Route path="/preview-demo" element={<PreviewDemoHomePage />} />
+        <Route path="/preview-demo/route/:slug" element={<PreviewDemoRoutePage />} />
+        <Route path="/preview-demo/login" element={<PreviewDemoLoginPage />} />
+        <Route path="*" element={<Navigate to="/preview-demo" replace />} />
+      </Routes>
+    </>
   )
 }

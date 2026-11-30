@@ -77,8 +77,16 @@ function pinsFromAudit(routeNumber: number, routeId: string, idPrefix: string) {
       [item.lat, item.lng],
       item.instruction,
       item.pin,
-      index === 0 || index === rows.length - 1 ? 40 : 50,
-      item.pin === 2 && (routeNumber === 3 || routeNumber === 4) ? 15 : 25,
+      routeNumber === 4 && item.pin === 25
+        ? 15
+        : index === 0 || index === rows.length - 1
+          ? 40
+          : 50,
+      routeNumber === 4 && item.pin === 25
+        ? 15
+        : item.pin === 2 && (routeNumber === 3 || routeNumber === 4)
+          ? 15
+          : 25,
     ),
   )
 }

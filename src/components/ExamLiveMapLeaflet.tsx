@@ -131,7 +131,12 @@ function cameraCenterForVehicleAnchor(
 
 type ManeuverDirection = 'left' | 'right' | 'straight' | 'unknown'
 
-function getManeuverDirection(instruction: string): ManeuverDirection {
+function getManeuverDirection(
+  instruction: string,
+  routeSlug: string,
+  pinOrder: number,
+): ManeuverDirection {
+  if (routeSlug === 'route-3' && pinOrder === 10) return 'right'
   const hasLeft = instruction.includes('მარცხნივ')
   const hasRight = instruction.includes('მარჯვნივ')
   const hasStraight = instruction.includes('პირდაპირ') || instruction.includes('სწორად')
@@ -708,7 +713,7 @@ export function ExamLiveMapLeaflet({
   const VISUAL_WARNING_DISTANCE_M = 30
   const nextPinPulse = nextPin != null && nextPinDist != null && nextPinDist <= VISUAL_WARNING_DISTANCE_M
   const maneuverDirection = nextPin
-    ? getManeuverDirection(nextPin.instruction_ka)
+    ? getManeuverDirection(nextPin.instruction_ka, route.slug, nextPin.sort_order)
     : 'unknown'
   
   const handleRecenter = useCallback(() => {
