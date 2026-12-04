@@ -12,7 +12,7 @@ export const PROMPT_WAIT_MS = 2500
  * requested only when the browser offers no direct prompt.
  */
 export function useAndroidInstall() {
-  const { androidInstallable, canPrompt, androidBrowser, promptInstall } = usePwaInstall()
+  const { androidInstallable, canPrompt, androidBrowser, standalone, promptInstall } = usePwaInstall()
   const [busy, setBusy] = useState(false)
   const [stepsOpen, setStepsOpen] = useState(false)
 
@@ -36,5 +36,5 @@ export function useAndroidInstall() {
 
   const closeSteps = useCallback(() => setStepsOpen(false), [])
 
-  return { androidInstallable, androidBrowser, busy, install, stepsOpen, closeSteps }
+  return { androidInstallable, androidBrowser, canPrompt, standalone, busy, install, stepsOpen, closeSteps }
 }

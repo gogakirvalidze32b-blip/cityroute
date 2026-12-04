@@ -76,6 +76,12 @@ afterEach(() => {
   externalWebSocket.mockReset()
 })
 
+function expectNoExternalApiCalls() {
+  expect(
+    externalFetch.mock.calls.every(([url]) => url === 'https://cityroute.ge/favicon.svg'),
+  ).toBe(true)
+}
+
 describe('isolated Preview Demo mode', () => {
   it('opens the local demo from the root URL without entering the authenticated app', async () => {
     window.history.replaceState({}, '', '/')
@@ -94,6 +100,18 @@ describe('isolated Preview Demo mode', () => {
     expect(screen.getAllByTestId(/^demo-route-card-/)).toHaveLength(4)
     expect(screen.queryByTestId('demo-route-card-route-5')).toBeNull()
     expect(screen.getByText(/სინთეზური მომხმარებელი/)).toBeTruthy()
+    const menuButton = screen.getByRole('button', { name: 'მენიუს გახსნა' })
+    expect(menuButton.closest('.home-header')).toHaveClass('home-header--demo')
+    fireEvent.click(screen.getByRole('button', { name: 'მენიუს გახსნა' }))
+    expect(screen.getByRole('link', { name: '✉️ DEMO რეგისტრაცია' })).toHaveAttribute(
+      'href',
+      '/preview-demo/register',
+    )
+    fireEvent.click(screen.getByRole('button', { name: '⬇️ ოფლაინ პანელი' }))
+    expect(screen.getByTestId('home-menu-offline-content')).toBeTruthy()
+    expect(screen.getByTestId('offline-materials')).toHaveAttribute('open')
+    expect(screen.getByTestId('offline-install')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Install' })).toBeEnabled()
 
     fireEvent.click(screen.getByTestId('demo-route-card-route-2'))
 
@@ -124,11 +142,27 @@ describe('isolated Preview Demo mode', () => {
 
     await waitFor(() => {
       expect(supabase.getSupabase).not.toHaveBeenCalled()
-      expect(externalFetch).not.toHaveBeenCalled()
+      expectNoExternalApiCalls()
       expect(externalWebSocket).not.toHaveBeenCalled()
     })
+
     expect(screen.queryByRole('button', { name: /მხარდაჭერა|გასვლა/ })).toBeNull()
     expect(screen.queryByText(/გადახდა|Premium-ის შეძენა/i)).toBeNull()
+  })
+
+  it('opens the demo-only profile page without authenticating or leaving demo mode', async () => {
+    window.history.replaceState({}, '', '/preview-demo')
+
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'მენიუს გახსნა' }))
+    fireEvent.click(screen.getByRole('link', { name: '👤 ჩემი პროფილი' }))
+
+    expect(await screen.findByTestId('demo-profile-page')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'ჩემი პროფილი' })).toBeTruthy()
+    expect(screen.getByRole('status')).toHaveTextContent('ეს მხოლოდ ვიზუალური გადახედვაა')
+    expect(supabase.getSupabase).not.toHaveBeenCalled()
+    expectNoExternalApiCalls()
   })
 
   it('shows the small Rules & Terms link on the demo home; the number is inside the terms', async () => {
@@ -159,7 +193,53 @@ describe('isolated Preview Demo mode', () => {
     expect(await screen.findByText(/DEMO: ეს მხოლოდ გადახედვაა/)).toBeTruthy()
     expect(localStorage.getItem('cityroute-remember-email')).toBeNull()
     expect(supabase.getSupabase).not.toHaveBeenCalled()
-    expect(externalFetch).not.toHaveBeenCalled()
+    expectNoExternalApiCalls()
+  })
+
+  it('previews registration with a visible demo OTP and never calls Supabase', async () => {
+    window.history.replaceState({}, '', '/preview-demo/register')
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'ინსტრუქტორის რეგისტრაცია' })).toBeTruthy()
+    expect(screen.getByTestId('demo-register-back')).toHaveAttribute('href', '/preview-demo')
+    fireEvent.click(screen.getByText('წესებსა და პირობებს'))
+    fireEvent.click(screen.getByRole('button', { name: 'წავიკითხე' }))
+    fireEvent.click(screen.getByTestId('terms-consent'))
+
+    fireEvent.change(screen.getByLabelText('სახელი'), { target: { value: 'ნინო' } })
+    fireEvent.change(screen.getByLabelText('გვარი'), { target: { value: 'ბერიძე' } })
+    fireEvent.change(screen.getByLabelText('მობილურის ნომერი'), { target: { value: '+995 555 12 34 56' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'ქალაქი' }), { target: { value: 'რუსთავი' } })
+    fireEvent.change(screen.getByLabelText('ელფოსტა'), { target: { value: 'nino@example.ge' } })
+    const passwords = document.querySelectorAll<HTMLInputElement>('input[autocomplete="new-password"]')
+    fireEvent.change(passwords[0], { target: { value: 'secret1' } })
+    fireEvent.change(passwords[1], { target: { value: 'secret1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'შემდეგი ნაბიჯი' }))
+
+    fireEvent.click(screen.getByRole('button', { name: /ელფოსტით დადასტურება/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'კოდის გაგზავნა და გაგრძელება' }))
+    expect(await screen.findByRole('heading', { name: 'შეიყვანეთ კოდი' })).toBeTruthy()
+    expect(screen.getByRole('note').textContent).toContain('DEMO კოდი: 123456')
+    expect(screen.getByText(/რეალური ელფოსტა არ იგზავნება/)).toBeTruthy()
+
+    for (let index = 0; index < 6; index += 1) {
+      fireEvent.change(screen.getByLabelText(`კოდის ციფრი ${index + 1}`), {
+        target: { value: '000000'[index] },
+      })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'კოდის დადასტურება' }))
+    expect(await screen.findByText(/DEMO კოდი არასწორია/)).toBeTruthy()
+
+    for (let index = 0; index < 6; index += 1) {
+      fireEvent.change(screen.getByLabelText(`კოდის ციფრი ${index + 1}`), {
+        target: { value: '123456'[index] },
+      })
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'კოდის დადასტურება' }))
+    expect(await screen.findByRole('heading', { name: 'DEMO ეტაპი დასრულდა' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('ანგარიში არ შექმნილა')
+    expect(supabase.getSupabase).not.toHaveBeenCalled()
   })
 
   it('keeps demo route saves separate from production localStorage keys', async () => {
@@ -177,7 +257,7 @@ describe('isolated Preview Demo mode', () => {
     expect(await screen.findByRole('button', { name: 'PIN-ის არჩევა ავტომატურად' })).toBeTruthy()
     expect(localStorage.getItem('cityroute-active-exam:route-1')).toContain('Production exam')
     expect(supabase.getSupabase).not.toHaveBeenCalled()
-    expect(externalFetch).not.toHaveBeenCalled()
+    expectNoExternalApiCalls()
     expect(externalWebSocket).not.toHaveBeenCalled()
   })
 

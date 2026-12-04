@@ -1,5 +1,5 @@
 /* Premium management tab of /support-admin. Builds on driving-schools-admin.css (dsa-*). */
-.pa-wrap { max-width: 1200px; margin: 0 auto; }
+.pa-wrap { width: min(100%, 1400px); max-width: 1400px; box-sizing: border-box; margin: 0 auto; }
 .pa-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
 .pa-head h2 { margin: 0; font-size: 20px; }
 .pa-head .pa-spacer { flex: 1; }
@@ -21,7 +21,10 @@
 .pa-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 /* Same look as the app's global dark inputs. */
 .pa-toolbar input, .pa-toolbar select { box-sizing: border-box; padding: 8px 10px; color: #f3f8fc; background: #061b2b; font: inherit; font-size: 14px; border: 1px solid #2b5a6e; border-radius: 8px; color-scheme: dark; }
-.pa-table-wrap { overflow-x: auto; }
+.pa-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; scrollbar-color: #2de0c0 #081f2f; scrollbar-width: thin; }
+.pa-table-wrap::-webkit-scrollbar { height: 6px; }
+.pa-table-wrap::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(45, 224, 192, 0.7); }
+.pa-table-wrap::-webkit-scrollbar-thumb:hover { background: #55f2d5; }
 .pa-toolbar input { flex: 1 1 240px; min-width: 0; }
 
 .pa-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
@@ -34,6 +37,7 @@
 .pa-badge--inactive, .pa-badge--none { color: #eaf6fb; background: #3b5563; }
 
 .pa-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pa-table td { overflow-wrap: anywhere; }
 .pa-table th, .pa-table td { padding: 8px; text-align: left; vertical-align: top; border-bottom: 1px solid #1d4456; }
 .pa-table th { color: #8fb0be; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .pa-table tbody tr { cursor: pointer; }
@@ -54,7 +58,10 @@
   .pa-table td.pa-cell-name::before { content: none; }
 }
 
-.pa-dialog { max-width: 620px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.pa-dialog { max-width: 620px; max-height: calc(100dvh - 32px); overflow-y: auto; scrollbar-color: #2de0c0 #081f2f; scrollbar-width: thin; }
+.pa-dialog::-webkit-scrollbar { width: 7px; }
+.pa-dialog::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(45, 224, 192, 0.7); }
+.pa-dialog::-webkit-scrollbar-thumb:hover { background: #55f2d5; }
 .pa-dialog .dsa-fields { margin-bottom: 8px; }
 .pa-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .pa-presets button { padding: 6px 12px; color: inherit; background: transparent; border: 1px solid #2b5a6e; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; }
@@ -68,3 +75,19 @@
 .pa-close { margin-left: auto; padding: 4px 10px; color: inherit; background: transparent; border: 1px solid #2b5a6e; border-radius: 8px; font: inherit; cursor: pointer; }
 .pa-dialog-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .pa-dialog-head h2 { margin: 0; }
+
+@media (max-width: 640px) {
+  .pa-head { align-items: stretch; }
+  .pa-head h2 { flex: 1 1 100%; font-size: 18px; }
+  .pa-head .pa-spacer { display: none; }
+  .pa-head .dsa-button { flex: 1 1 auto; min-height: 42px; }
+  .pa-views { flex-wrap: wrap; }
+  .pa-views button { flex: 1 1 9rem; min-height: 42px; }
+  .pa-chips { gap: 5px; }
+  .pa-chip { min-height: 40px; padding: 6px 9px; }
+  .pa-toolbar input, .pa-toolbar select { flex: 1 1 100%; width: 100%; min-height: 42px; font-size: 16px; }
+  .pa-compare { grid-template-columns: minmax(0, 1fr); }
+  .pa-compare .pa-arrow { text-align: center; transform: rotate(90deg); }
+  .pa-table tr { overflow-wrap: anywhere; }
+  .pa-table td { align-items: flex-start; }
+}

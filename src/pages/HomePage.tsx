@@ -7,6 +7,7 @@ import { OfflineMaterialsSection } from '@/components/OfflineMaterialsSection'
 import '@/styles/home-page.css'
 import { useAuth } from '@/context/AuthContext'
 import { SupportButton } from '@/components/support/SupportLinks'
+import { HomeMenu } from '@/components/HomeMenu'
 
 import { accessLabel, routeSourceLabel } from '@/types/database'
 
@@ -21,15 +22,18 @@ export function HomePage() {
   const { routes, source } = useRoutes()
   const visibleRoutes = selectableRoutes(routes)
   const layoutMode = useExamLayoutMode()
+  const trialExpiresAt = entitlement?.source === 'trial' ? entitlement.trialExpiresAt : undefined
   const onTrial =
     entitlement?.source === 'trial' &&
-    profile?.subscription_status === 'trial' &&
+    (profile?.subscription_status === 'trial' ||
+      profile?.subscription_status === 'expired' ||
+      profile?.subscription_status === 'cancelled') &&
     hasAccess
   const verifiedPlanLabel =
     entitlement?.source === 'paid' || entitlement?.source === 'legacy'
       ? accessLabel(profile)
       : onTrial
-        ? accessLabel(profile)
+        ? accessLabel(profile, trialExpiresAt)
         : null
   const [signOutError, setSignOutError] = useState<string | null>(null)
 
@@ -51,7 +55,11 @@ export function HomePage() {
         <p className="muted">მოწყობილობების ზღვარი განისაზღვრება შეძენილი პაკეტით. თავისუფალი ადგილის გასათავისუფლებლად გამოდი სხვა მოწყობილობიდან.</p>
         <SupportButton />
         {signOutError && <p role="alert">{signOutError}</p>}
-        <button type="button" onClick={() => void handleSignOut()}>
+        <button type="button" className="logout-button" onClick={() => void handleSignOut()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 17l5-5-5-5M15 12H3" />
+            <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
+          </svg>
           გასვლა
         </button>
       </div>
@@ -61,8 +69,8 @@ export function HomePage() {
   if (!hasAccess) return <Navigate to="/choose-plan" replace />
 
   return (
-    <div className={`page home-page home-page--${layoutMode}`}>
-      <header className="home-header">
+    <div className={`page home-page home-page--preview home-page--${layoutMode}`}>
+      <header className="home-header home-header--preview">
         <AppBrand />
         {PREVIEW_DEMO_AVAILABLE && (
           <Link
@@ -73,6 +81,16 @@ export function HomePage() {
             DEMO · GPS ტესტი
           </Link>
         )}
+        <HomeMenu
+          label="მენიუ"
+          offlineContent={
+            <OfflineMaterialsSection
+              routes={visibleRoutes}
+              openOnMount
+              showInstallButtonWhenUnavailable
+            />
+          }
+        />
       </header>
 
       <div className="route-list" data-testid="home-route-list">
@@ -106,10 +124,8 @@ export function HomePage() {
         ))}
       </div>
 
-      <OfflineMaterialsSection routes={visibleRoutes} />
-
       <footer className="home-footer">
-        {onTrial && profile && <p className="home-trial">{accessLabel(profile)}</p>}
+        {onTrial && profile && <p className="home-trial">{accessLabel(profile, trialExpiresAt)}</p>}
         {onTrial && (
           <Link
             to="/choose-plan?earlyPayment=1"
@@ -136,7 +152,11 @@ export function HomePage() {
         </p>
         <SupportButton />
         {signOutError && <p role="alert">{signOutError}</p>}
-        <button type="button" className="home-signout" onClick={() => void handleSignOut()}>
+        <button type="button" className="logout-button" onClick={() => void handleSignOut()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 17l5-5-5-5M15 12H3" />
+            <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
+          </svg>
           გასვლა
         </button>
         <TermsFooterLink />

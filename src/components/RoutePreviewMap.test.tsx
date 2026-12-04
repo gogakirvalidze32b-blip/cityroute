@@ -6,10 +6,25 @@ import { RoutePreviewMap } from './RoutePreviewMap'
 import { TELAVI_ROUTES_FALLBACK } from '@/data/telavi-routes'
 import { examMapRouteLines } from '@/lib/pin-route-line'
 
-const { fitBounds, mapContainer } = vi.hoisted(() => ({
-  fitBounds: vi.fn(),
-  mapContainer: vi.fn(),
-}))
+const { fitBounds, mapContainer, zoomIn, zoomOut, leafletMap } = vi.hoisted(() => {
+  const fitBounds = vi.fn()
+  const mapContainer = vi.fn()
+  const zoomIn = vi.fn()
+  const zoomOut = vi.fn()
+  return {
+    fitBounds,
+    mapContainer,
+    zoomIn,
+    zoomOut,
+    leafletMap: {
+      fitBounds,
+      zoomIn,
+      zoomOut,
+      getContainer: () => mapContainer(),
+      invalidateSize: vi.fn(),
+    },
+  }
+})
 
 vi.mock('react-leaflet', () => ({
   CircleMarker: ({
@@ -43,11 +58,7 @@ vi.mock('react-leaflet', () => ({
     children: ReactNode
     className?: string
   }) => <span className={className}>{children}</span>,
-  useMap: () => ({
-    fitBounds,
-    getContainer: () => mapContainer(),
-    invalidateSize: vi.fn(),
-  }),
+  useMap: () => leafletMap,
 }))
 
 vi.mock('@/components/MapBasemapLayers', () => ({ MapBasemapLayers: () => null }))
@@ -70,6 +81,8 @@ vi.mock('@/components/RoutePolyline', () => ({
 describe('RoutePreviewMap for routes 1–4', () => {
   beforeEach(() => {
     fitBounds.mockClear()
+    zoomIn.mockClear()
+    zoomOut.mockClear()
     mapContainer.mockReturnValue(document.createElement('div'))
   })
 
@@ -91,6 +104,10 @@ describe('RoutePreviewMap for routes 1–4', () => {
     ).toEqual(pins.map((pin) => String(pin.sort_order)))
     expect(screen.getByText('START')).toBeTruthy()
     expect(screen.getByText('FINISH')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'რუკის ზუმი' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'მასშტაბის გაზრდა' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'მასშტაბის შემცირება' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'საწყისი ხედვა' })).toBeInTheDocument()
     expect(ordinaryMarkers[pins.length].dataset.fill).toBe('#16a34a')
     expect(ordinaryMarkers[pins.length + 1].dataset.fill).toBe('#dc2626')
 
@@ -129,5 +146,23 @@ describe('RoutePreviewMap for routes 1–4', () => {
     expect(markers[1].dataset.selected).toBe('true')
     fireEvent.click(markers[2])
     expect(onPinSelect).toHaveBeenCalledWith(3)
+  })
+
+  it('zooms the preview map and resets only when requested', () => {
+    const route = TELAVI_ROUTES_FALLBACK.find((item) => item.slug === 'route-2')!
+    const { rerender } = render(<RoutePreviewMap route={route} />)
+
+    fitBounds.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'მასშტაბის გაზრდა' }))
+    fireEvent.click(screen.getByRole('button', { name: 'მასშტაბის შემცირება' }))
+    expect(zoomIn).toHaveBeenCalledWith(1)
+    expect(zoomOut).toHaveBeenCalledWith(1)
+    expect(fitBounds).not.toHaveBeenCalled()
+
+    rerender(<RoutePreviewMap route={route} selectedPinOrder={2} />)
+    expect(fitBounds).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'საწყისი ხედვა' }))
+    expect(fitBounds).toHaveBeenCalledOnce()
   })
 })

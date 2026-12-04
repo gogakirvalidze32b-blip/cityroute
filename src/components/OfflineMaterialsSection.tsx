@@ -12,9 +12,22 @@ import '@/styles/offline-materials.css'
  * Collapsed by default so the one-screen routes menu keeps fitting every device; the cards
  * stay mounted (their status checks run) and the page scrolls only while open.
  */
-export function OfflineMaterialsSection({ routes = [] }: { routes?: OfflineRouteInput[] }) {
+export function OfflineMaterialsSection({
+  routes = [],
+  openOnMount = false,
+  showInstallButtonWhenUnavailable = false,
+}: {
+  routes?: OfflineRouteInput[]
+  openOnMount?: boolean
+  showInstallButtonWhenUnavailable?: boolean
+}) {
   return (
-    <details className="offline-materials" data-testid="offline-materials">
+    <details
+      id="offline-panel"
+      className="offline-materials"
+      data-testid="offline-materials"
+      open={openOnMount}
+    >
       <summary className="offline-materials__summary">
         <span className="offline-materials__badge" aria-hidden="true">📦</span>
         <span className="offline-materials__titles">
@@ -27,7 +40,7 @@ export function OfflineMaterialsSection({ routes = [] }: { routes?: OfflineRoute
       <div className="offline-materials__body" role="group" aria-labelledby="offline-materials-title">
         <div className="offline-materials__stack">
           {/* 1. Top: App install (Android). 2. Below: all routes offline with one button. */}
-          <OfflineInstallCard />
+          <OfflineInstallCard showInstallButtonWhenUnavailable={showInstallButtonWhenUnavailable} />
           <OfflineRoutesCard routes={routes} />
         </div>
         <p className="offline-materials__note">

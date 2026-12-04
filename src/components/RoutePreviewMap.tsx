@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { CircleMarker, MapContainer, Tooltip, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -64,6 +64,51 @@ function FitRoutePreview({ positions }: { positions: LatLng[] }) {
     })
   }, [map, positions])
   return null
+}
+
+function RoutePreviewZoomControls({ positions }: { positions: LatLng[] }) {
+  const map = useMap()
+
+  function resetToRouteOverview() {
+    if (positions.length < 2) return
+    map.fitBounds(L.latLngBounds(positions.map(([lat, lng]) => [lat, lng])), {
+      padding: [36, 36],
+      maxZoom: 16,
+      animate: false,
+    })
+  }
+
+  return (
+    <div className="exam-preview__zoom-controls exam-preview__zoom-controls--route" role="group" aria-label="რუკის ზუმი">
+      <button
+        type="button"
+        className="exam-preview__zoom-btn"
+        aria-label="მასშტაბის გაზრდა"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => map.zoomIn(1)}
+      >
+        +
+      </button>
+      <button
+        type="button"
+        className="exam-preview__zoom-btn"
+        aria-label="მასშტაბის შემცირება"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => map.zoomOut(1)}
+      >
+        −
+      </button>
+      <button
+        type="button"
+        className="exam-preview__zoom-btn exam-preview__zoom-btn--reset"
+        aria-label="საწყისი ხედვა"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={resetToRouteOverview}
+      >
+        ⟲
+      </button>
+    </div>
+  )
 }
 
 function RoutePin({
@@ -145,8 +190,12 @@ function InteractiveRoutePreviewMap({
   offlineMaps?: boolean
   navigationStyle?: boolean
 }) {
-  const pins = [...route.pins].sort((a, b) => a.sort_order - b.sort_order)
-  const lines = examMapRouteLines(route.slug, pins)
+  const pins = useMemo(() => [...route.pins].sort((a, b) => a.sort_order - b.sort_order), [route.pins])
+  const lines = useMemo(() => examMapRouteLines(route.slug, pins), [route.slug, pins])
+  const boundsPositions = useMemo(
+    () => [...lines.flat(), ...pins.map((pin) => [pin.lat, pin.lng] as LatLng)],
+    [lines, pins],
+  )
   const startPin = pins[0]
   const finishPin = pins[pins.length - 1]
   if (!startPin || !finishPin || !lines.some((line) => line.length >= 2)) {
@@ -159,7 +208,6 @@ function InteractiveRoutePreviewMap({
 
   const start: LatLng = [startPin.lat, startPin.lng]
   const finish: LatLng = [finishPin.lat, finishPin.lng]
-  const boundsPositions = [...lines.flat(), ...pins.map((pin) => [pin.lat, pin.lng] as LatLng)]
 
   return (
     <div
@@ -204,6 +252,7 @@ function InteractiveRoutePreviewMap({
         <RouteEndpoint position={start} kind="start" />
         <RouteEndpoint position={finish} kind="finish" />
         <FitRoutePreview positions={boundsPositions} />
+        <RoutePreviewZoomControls positions={boundsPositions} />
         <MapSizeFix />
       </MapContainer>
       <div className="exam-preview__map-label">

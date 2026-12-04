@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
       paymentCurrency: string | null
       deviceLimit: number
       accessActive: boolean
+      trialExpiresAt?: string | null
     },
     profile: null as null | {
       subscription_status: string
@@ -73,6 +74,10 @@ vi.mock('@/components/PaymentButton', () => ({
   ),
 }))
 
+vi.mock('@/lib/support/useSupportUnread', () => ({
+  useSupportUnread: () => 0,
+}))
+
 describe('Premium package selection', () => {
   beforeEach(() => {
     packageState.load.mockReset()
@@ -113,6 +118,22 @@ describe('Premium package selection', () => {
     fireEvent.click(screen.getByRole('button', { name: /უფასო/ }))
     await waitFor(() => expect(state.selectPlan).toHaveBeenCalledWith('premium', 2))
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
+  })
+
+  it('adds the Trial activation message and Support Chat without removing the 12-hour option', () => {
+    render(
+      <MemoryRouter initialEntries={['/plans']}>
+        <Routes>
+          <Route path="/plans" element={<PlanSelectionPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('trial-activation-support')).toHaveTextContent(
+      'საცდელი ვერსიის გააქტიურებისთვის დაუკავშირდით ადმინისტრატორს.',
+    )
+    expect(screen.getByRole('link', { name: '💬 დახმარება / Support' })).toHaveAttribute('href', '/support')
+    expect(screen.getByRole('button', { name: '12 საათიანი უფასო წვდომის დაწყება' })).toBeInTheDocument()
   })
 
   it('shows only the active 1- and 2-device catalog packages', async () => {

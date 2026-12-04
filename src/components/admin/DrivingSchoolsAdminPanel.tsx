@@ -253,38 +253,42 @@ export function DrivingSchoolsAdminPanel() {
               {detailError && <p className="dsa-error" role="alert">{detailError}</p>}
               {!detailLoading && !detailError && licenses.length === 0 && <p className="muted">ლიცენზია არ არის.</p>}
               {licenses.length > 0 && (
-                <table className="dsa-table">
-                  <thead><tr><th>მანქანები</th><th>სტატუსი</th><th>წყარო</th><th>იწყება</th><th>იწურება</th></tr></thead>
-                  <tbody>
-                    {licenses.map((item) => (
-                      <tr key={item.id}>
-                        <td>{item.car_count}</td>
-                        <td>{LICENSE_STATUS[item.status]}{item.status === 'active' && new Date(item.expires_at).getTime() <= Date.now() ? ' (ვადაგასული)' : ''}</td>
-                        <td>{item.source === 'admin' ? 'ადმინი' : 'BOG'}</td>
-                        <td>{formatDate(item.starts_at)}</td>
-                        <td>{formatDate(item.expires_at)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="dsa-table-wrap">
+                  <table className="dsa-table">
+                    <thead><tr><th>მანქანები</th><th>სტატუსი</th><th>წყარო</th><th>იწყება</th><th>იწურება</th></tr></thead>
+                    <tbody>
+                      {licenses.map((item) => (
+                        <tr key={item.id}>
+                          <td data-label="მანქანები">{item.car_count}</td>
+                          <td data-label="სტატუსი">{LICENSE_STATUS[item.status]}{item.status === 'active' && new Date(item.expires_at).getTime() <= Date.now() ? ' (ვადაგასული)' : ''}</td>
+                          <td data-label="წყარო">{item.source === 'admin' ? 'ადმინი' : 'BOG'}</td>
+                          <td data-label="იწყება">{formatDate(item.starts_at)}</td>
+                          <td data-label="იწურება">{formatDate(item.expires_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
 
               <h3>მანქანები</h3>
               {!detailLoading && !detailError && cars.length === 0 && <p className="muted">მანქანები არ არის დამატებული.</p>}
               {cars.length > 0 && (
-                <table className="dsa-table">
-                  <thead><tr><th>#</th><th>დასახელება</th><th>სტატუსი</th><th>მოწყობილობა</th></tr></thead>
-                  <tbody>
-                    {cars.map((car) => (
-                      <tr key={car.id}>
-                        <td>{car.slot_number}</td>
-                        <td>{car.label || '—'}</td>
-                        <td>{car.status === 'active' ? 'აქტიური' : 'გათიშული'}</td>
-                        <td>{car.android_device_id ? 'მიბმულია' : '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="dsa-table-wrap">
+                  <table className="dsa-table">
+                    <thead><tr><th>#</th><th>დასახელება</th><th>სტატუსი</th><th>მოწყობილობა</th></tr></thead>
+                    <tbody>
+                      {cars.map((car) => (
+                        <tr key={car.id}>
+                          <td data-label="#">{car.slot_number}</td>
+                          <td data-label="დასახელება">{car.label || '—'}</td>
+                          <td data-label="სტატუსი">{car.status === 'active' ? 'აქტიური' : 'გათიშული'}</td>
+                          <td data-label="მოწყობილობა">{car.android_device_id ? 'მიბმულია' : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
 
               {(selected.status === 'pending' || selected.status === 'approved') && (

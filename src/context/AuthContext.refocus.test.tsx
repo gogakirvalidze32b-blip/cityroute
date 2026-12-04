@@ -210,6 +210,16 @@ function EntitlementProbe() {
     </>
   )
 }
+function TrialAccessProbe() {
+    const { hasAccess, adminTrialAccess, needsPlanSelection, features } = useAuth()
+    return (
+      <output data-testid="trial-access">
+        {hasAccess ? 'access' : 'denied'}:{adminTrialAccess ? 'admin-trial' : 'regular'}:
+        {needsPlanSelection ? 'needs-plan' : 'ready'}:
+        {features.mapNav ? 'map-enabled' : 'map-disabled'}
+      </output>
+    )
+}
 function Child() {
   useEffect(() => {
     mounts++
@@ -318,6 +328,198 @@ describe('AuthContext – tab refocus', () => {
     expect(screen.getByTestId('entitlement').textContent).toContain('trial:')
   })
 
+  it('uses the active server Trial expiry instead of an expired profile expiry', async () => {
+    const trialExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+    h.profileFetch = async () => ({
+      data: {
+        ...profile('u1'),
+        subscription_status: 'trial',
+        subscription_plan: null,
+        subscription_expires_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+      },
+      error: null,
+    })
+    h.entitlementResponse = {
+      status: 'ok',
+      entitlement: 'trial',
+      payment_status: null,
+      payment_amount: null,
+      payment_currency: null,
+      device_limit: 1,
+      access_active: true,
+      trial_expires_at: trialExpiresAt,
+      admin_trial: true,
+    }
+
+    render(
+      <AuthProvider>
+        <Gate />
+        <TrialAccessProbe />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('trial-access').textContent).toContain(
+        'access:admin-trial:ready:map-enabled',
+      )
+    })
+    expect(h.rpcCalls).toContain('get_current_account_entitlement')
+  })
+
+  it('does not mark the ordinary 12-hour Trial as an Admin Trial override', async () => {
+    const trialExpiresAt = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString()
+    h.profileFetch = async () => ({
+      data: {
+        ...profile('u1'),
+        subscription_status: 'trial',
+        subscription_plan: null,
+        subscription_expires_at: trialExpiresAt,
+      },
+      error: null,
+    })
+    h.entitlementResponse = {
+      status: 'ok',
+      entitlement: 'trial',
+      payment_status: null,
+      payment_amount: null,
+      payment_currency: null,
+      device_limit: 1,
+      access_active: true,
+      trial_expires_at: trialExpiresAt,
+      admin_trial: false,
+    }
+
+    render(
+      <AuthProvider>
+        <Gate />
+        <TrialAccessProbe />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('trial-access').textContent).toContain(
+        'access:regular:needs-plan:map-enabled',
+      )
+    })
+  })
+
+  it('allows an active Admin Trial for an expired profile without changing profile status', async () => {
+    const trialExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+    h.profileFetch = async () => ({
+      data: {
+        ...profile('u1'),
+        subscription_status: 'expired',
+        subscription_plan: null,
+        subscription_expires_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+      },
+      error: null,
+    })
+    h.entitlementResponse = {
+      status: 'ok',
+      entitlement: 'trial',
+      payment_status: null,
+      payment_amount: null,
+      payment_currency: null,
+      device_limit: 1,
+      access_active: true,
+      trial_expires_at: trialExpiresAt,
+      admin_trial: true,
+    }
+
+    render(
+      <AuthProvider>
+        <Gate />
+        <TrialAccessProbe />
+        <EntitlementProbe />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('trial-access').textContent).toContain(
+        'access:admin-trial:ready:map-enabled',
+      )
+    })
+    expect(screen.getByTestId('entitlement').textContent).toContain('expired:')
+  })
+
+  it('refreshes Trial grants and revocations in an already signed-in account', async () => {
+    const trialExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+    const intervalSpy = vi.spyOn(window, 'setInterval')
+    h.profileFetch = async () => ({
+      data: {
+        ...profile('u1'),
+        subscription_status: 'trial',
+        subscription_plan: null,
+        subscription_expires_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+      },
+      error: null,
+    })
+    h.entitlementResponse = {
+      status: 'ok',
+      entitlement: 'inactive',
+      payment_status: null,
+      payment_amount: null,
+      payment_currency: null,
+      device_limit: 1,
+      access_active: false,
+    }
+
+    try {
+      render(
+        <AuthProvider>
+          <Gate />
+          <TrialAccessProbe />
+        </AuthProvider>,
+      )
+
+      await waitFor(() => expect(screen.getByTestId('s').textContent).toBe('noaccess:u1'))
+      const poll = intervalSpy.mock.calls.find(([, delay]) => delay === 5_000)?.[0]
+      expect(typeof poll).toBe('function')
+
+      h.entitlementResponse = {
+        status: 'ok',
+        entitlement: 'trial',
+        payment_status: null,
+        payment_amount: null,
+        payment_currency: null,
+        device_limit: 1,
+        access_active: true,
+        trial_expires_at: trialExpiresAt,
+        admin_trial: true,
+      }
+      await act(async () => {
+        if (typeof poll === 'function') poll()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      await waitFor(() => {
+        expect(screen.getByTestId('trial-access').textContent).toContain(
+          'access:admin-trial:ready:map-enabled',
+        )
+      })
+      const currentPoll = intervalSpy.mock.calls
+        .filter(([, delay]) => delay === 5_000)
+        .map(([callback]) => callback)
+        .slice(-1)[0]
+
+      h.entitlementResponse = {
+        status: 'ok',
+        entitlement: 'inactive',
+        payment_status: null,
+        payment_amount: null,
+        payment_currency: null,
+        device_limit: 1,
+        access_active: false,
+      }
+      await act(async () => {
+        if (typeof currentPoll === 'function') currentPoll()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      await waitFor(() => expect(screen.getByTestId('s').textContent).toBe('noaccess:u1'))
+    } finally {
+      intervalSpy.mockRestore()
+    }
+  })
+
   it('sends an activity heartbeat and reactivates an idle session when the user returns', async () => {
     h.profileFetch = async () => ({ data: profile('u1'), error: null })
     h.heartbeatResponse = { status: 'inactive' }
@@ -361,14 +563,17 @@ describe('AuthContext – tab refocus', () => {
       <AuthProvider>
         <Gate />
         <EntitlementProbe />
+        <TrialAccessProbe />
       </AuthProvider>,
     )
 
     await waitFor(() => expect(screen.getByTestId('s').textContent).toBe('access:u1'))
-
     expect(h.flow.indexOf('activate')).toBeLessThan(h.flow.indexOf('profile'))
     expect(h.flow.indexOf('profile')).toBeLessThan(h.flow.indexOf('entitlement'))
     expect(screen.getByTestId('entitlement').textContent).toContain('paid:verified:1:access')
+    expect(screen.getByTestId('trial-access').textContent).toContain(
+      'access:regular:ready:map-enabled',
+    )
   })
 
   it('grants active legacy Premium access when the expiry is NULL', async () => {

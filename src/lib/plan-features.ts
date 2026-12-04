@@ -19,11 +19,18 @@ const PLAN_MATRIX: Record<SubscriptionPlan, PlanFeatures> = {
   premium: FULL_FEATURES,
 }
 
-export function isTrialActive(profile: Profile | null): boolean {
+export function isTrialActive(profile: Profile | null, trialExpiresAt?: string | null): boolean {
   if (!profile) return false
-  if (profile.subscription_status !== 'trial') return false
-  if (profile.subscription_expires_at === null) return false
-  return new Date(profile.subscription_expires_at).getTime() > Date.now()
+  if (
+    profile.subscription_status !== 'trial' &&
+    profile.subscription_status !== 'expired' &&
+    profile.subscription_status !== 'cancelled'
+  ) return false
+  const expiresAt = trialExpiresAt === undefined
+    ? profile.subscription_expires_at
+    : trialExpiresAt
+  if (expiresAt === null) return false
+  return new Date(expiresAt).getTime() > Date.now()
 }
 
 export function needsPlanSelection(profile: Profile | null): boolean {
@@ -31,8 +38,11 @@ export function needsPlanSelection(profile: Profile | null): boolean {
   return profile.subscription_plan == null
 }
 
-export function resolvePlanFeatures(profile: Profile | null): PlanFeatures {
-  if (!profile || !isAccessActive(profile)) {
+export function resolvePlanFeatures(
+  profile: Profile | null,
+  trialExpiresAt?: string | null,
+): PlanFeatures {
+  if (!profile || !isAccessActive(profile, trialExpiresAt)) {
     return {
       routeAudio: false,
       mapNav: false,

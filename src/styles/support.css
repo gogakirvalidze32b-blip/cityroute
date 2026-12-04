@@ -261,11 +261,78 @@
 }
 
 /* ---------- admin panel ---------- */
-.sa-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 360px) 1fr;
+.sa-admin-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
   height: 100vh;
   height: 100dvh;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: #e2e8f0;
+  background: #0f172a;
+  scrollbar-color: #2de0c0 #081f2f;
+  scrollbar-width: thin;
+}
+.sa-admin-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: max(0.55rem, env(safe-area-inset-top)) 1rem 0.65rem;
+  border-bottom: 1px solid #1d4456;
+  background: #061722;
+}
+.sa-admin-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  scrollbar-color: #2de0c0 #081f2f;
+  scrollbar-width: thin;
+}
+.sa-admin-content--chat {
+  display: flex;
+  overflow: hidden;
+}
+.sa-admin-content--schools,
+.sa-admin-content--premium {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.sa-admin-shell::-webkit-scrollbar,
+.sa-admin-content::-webkit-scrollbar,
+.sa-items::-webkit-scrollbar {
+  width: 7px;
+}
+.sa-admin-shell::-webkit-scrollbar-track,
+.sa-admin-content::-webkit-scrollbar-track,
+.sa-items::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: #081f2f;
+}
+.sa-admin-shell::-webkit-scrollbar-thumb,
+.sa-admin-content::-webkit-scrollbar-thumb,
+.sa-items::-webkit-scrollbar-thumb {
+  border: 1px solid #081f2f;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(45, 224, 192, 0.82), rgba(0, 151, 137, 0.78));
+}
+.sa-admin-shell::-webkit-scrollbar-thumb:hover,
+.sa-admin-content::-webkit-scrollbar-thumb:hover,
+.sa-items::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #55f2d5, #00a997);
+}
+.sa-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   background: #0f172a;
 }
 .sa-list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #1e293b; }
@@ -282,6 +349,7 @@
 }
 .sa-filters button.is-active { background: #0f766e; color: #fff; }
 .sa-items { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.sa-items { scrollbar-color: #2de0c0 #081f2f; scrollbar-width: thin; }
 .sa-empty { text-align: center; padding: 1.5rem 1rem; margin: 0; }
 .sa-item {
   display: block; width: 100%; text-align: left; border-radius: 0;
@@ -326,6 +394,18 @@
   .sa-list { border-right: none; }
   .sa-back { display: inline-flex; }
 }
+.sa-admin-content--chat .sa-layout { height: 100%; }
+
+@media (max-width: 640px) {
+  .sa-admin-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding-right: 0.65rem;
+    padding-left: 0.65rem;
+  }
+}
+
 .sa-device-limits {
   padding: 0.8rem;
   border-bottom: 1px solid var(--border, #d1d5db);
@@ -336,3 +416,44 @@
 .sa-device-limits input { min-height: 38px; max-width: 16rem; padding: 0.4rem; }
 .sa-device-limits button { min-height: 38px; padding: 0.4rem 0.75rem; background: #0f766e; color: #fff; }
 .sa-device-limits > p { margin: 0.35rem 0; }
+
+.sa-device-limits h2,
+.sa-device-limits h3 { color: #eaf6fb; }
+.sa-device-limits form { min-width: 0; }
+.sa-device-limits label { min-width: min(100%, 14rem); }
+.sa-device-limits input { box-sizing: border-box; max-width: 100%; }
+.sa-device-session {
+  min-width: 0;
+  margin-top: 0.7rem;
+  padding: 0.7rem;
+  border: 1px solid #1d4456;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.sa-device-session p { margin: 0.25rem 0; }
+
+@media (max-width: 760px) {
+  .sa-layout { grid-template-columns: minmax(0, 1fr); }
+  .sa-list__head { padding-right: 0.75rem; padding-left: 0.75rem; }
+  .sa-detail__head { padding-right: 0.75rem; padding-left: 0.75rem; }
+  .sa-status-select { flex: 1 1 8rem; }
+  .sa-device-limits { padding: 0.65rem; }
+  .sa-device-limits form { align-items: stretch; }
+  .sa-device-limits label { flex: 1 1 12rem; }
+  .sa-device-limits input { width: 100%; min-height: 42px; }
+  .sa-device-limits button { min-height: 42px; }
+}
+
+.sa-admin-content--schools::-webkit-scrollbar,
+.sa-admin-content--premium::-webkit-scrollbar {
+  width: 7px;
+}
+.sa-admin-content--schools::-webkit-scrollbar-thumb,
+.sa-admin-content--premium::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(45, 224, 192, 0.7);
+}
+.sa-admin-content--schools::-webkit-scrollbar-thumb:hover,
+.sa-admin-content--premium::-webkit-scrollbar-thumb:hover {
+  background: #55f2d5;
+}

@@ -63,6 +63,38 @@ describe('offline sign-in snapshot', () => {
     expect(checkOfflineAuth('u1', 'fp', { now: T0 + 5 * HOUR, storage: s })).toEqual({ ok: false, reason: 'subscription-expired' })
   })
 
+  it('uses an active admin Trial expiry when the profile Trial expiry has elapsed', () => {
+    const s = memoryStorage()
+    const profileExpiry = new Date(T0 - 1).toISOString()
+    const adminExpiry = new Date(T0 + 5 * HOUR).toISOString()
+    const p = profile({
+      subscription_status: 'expired',
+      subscription_expires_at: profileExpiry,
+    })
+    const entitlement = {
+      ...ENT,
+      source: 'trial' as const,
+      trialExpiresAt: adminExpiry,
+    }
+
+    expect(
+      saveOfflineAuthSnapshot({
+        userId: 'u1',
+        deviceFingerprint: 'fp',
+        profile: p,
+        entitlement,
+        now: T0,
+      }, s),
+    ).toBe(true)
+    expect(
+      offlineAccessUntil({ verifiedAt: T0, profile: p, entitlement }),
+    ).toBe(T0 + 5 * HOUR)
+    expect(checkOfflineAuth('u1', 'fp', { now: T0 + 4 * HOUR, storage: s }).ok).toBe(true)
+    expect(
+      checkOfflineAuth('u1', 'fp', { now: T0 + 5 * HOUR, storage: s }),
+    ).toEqual({ ok: false, reason: 'subscription-expired' })
+  })
+
   it('is bound to the same user and the same device fingerprint', () => {
     const s = memoryStorage()
     saveOfflineAuthSnapshot({ userId: 'u1', deviceFingerprint: 'fp-1', profile: profile(), entitlement: ENT, now: T0 }, s)

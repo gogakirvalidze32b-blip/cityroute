@@ -22,7 +22,10 @@ const homeState = vi.hoisted(() => ({
     subscription_expires_at?: string
     device_slots: number
   },
-  entitlement: null as null | { source: 'trial' | 'paid' | 'legacy' | 'inactive' },
+  entitlement: null as null | {
+    source: 'trial' | 'paid' | 'legacy' | 'inactive'
+    trialExpiresAt?: string | null
+  },
   entitlementStatusUnavailable: false,
   hasAccess: true,
   deviceBlocked: null as string | null,
@@ -167,6 +170,21 @@ describe('HomePage outer menu fit (Android landscape)', () => {
     expect(document.querySelector('.home-page--laptop')).toBeNull()
   })
 
+  it('opens the offline materials panel from the main menu', () => {
+    renderHome()
+    const menuButton = screen.getByRole('button', { name: 'მენიუს გახსნა' })
+    expect(menuButton).toHaveClass('home-menu__toggle--labeled')
+    expect(menuButton).toHaveTextContent('მენიუ')
+    fireEvent.click(menuButton)
+    fireEvent.click(screen.getByRole('button', { name: '⬇️ ოფლაინ პანელი' }))
+
+    expect((document.getElementById('offline-panel') as HTMLDetailsElement).open).toBe(true)
+    expect(screen.getByRole('navigation', { name: 'მთავარი მენიუ' })).toBeTruthy()
+    expect(screen.getByTestId('home-menu-offline-content')).toBeTruthy()
+    expect(screen.getByTestId('offline-install')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Install' })).toBeEnabled()
+  })
+
   it('ships vertical adaptive home CSS that fits the screenshot stack in dvh', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
     expect(css).toMatch(/max-height:\s*100dvh/)
@@ -175,5 +193,17 @@ describe('HomePage outer menu fit (Android landscape)', () => {
     expect(css).toMatch(/@media \(orientation: landscape\) and \(max-height: 620px\)/)
     expect(css).toMatch(/@media \(orientation: landscape\) and \(max-height: 500px\)/)
     expect(css).not.toMatch(/\.home-page \.route-card[\s\S]*flex:\s*1 1 calc\(50%/)
+  })
+
+  it('aligns the Preview header and cards to the centered Demo column', () => {
+    renderHome()
+    const header = document.querySelector('.home-page--preview .home-header')
+    expect(header).toHaveClass('home-header--preview')
+
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/home-page.css'), 'utf8')
+    expect(css).toMatch(/\.home-page \.home-header--preview\s*\{[^}]*width:\s*min\(100%, 42rem\)/)
+    expect(css).toMatch(/\.home-page \.home-header--preview > \.home-menu\s*\{[^}]*position:\s*absolute[^}]*right:\s*0[^}]*transform:\s*none/)
+    expect(css).toMatch(/\.home-menu__panel\s*\{[^}]*position:\s*fixed[^}]*z-index:\s*1100/)
+    expect(css).toMatch(/\.home-page--preview \.route-card__icon\s*\{\s*display:\s*none/)
   })
 })

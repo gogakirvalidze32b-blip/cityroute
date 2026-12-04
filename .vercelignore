@@ -1,2 +1,5 @@
 .certs
 push-with-token.ps1
+dev-dist/
+scripts/
+supabase/

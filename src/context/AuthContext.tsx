@@ -63,6 +63,8 @@ type AuthState = {
 
   hasAccess: boolean
 
+  adminTrialAccess: boolean
+
   needsPlanSelection: boolean
 
   features: PlanFeatures
@@ -78,7 +80,15 @@ type AuthState = {
 
   selectPlan: (plan: SubscriptionPlan, deviceSlots?: 1 | 2) => Promise<string | null>
 
-  signUp: (email: string, password: string, fullName: string) => Promise<string | null>
+  signUp: (
+    email: string,
+    password: string,
+    metadata: RegistrationMetadata,
+  ) => Promise<RegistrationSignUpResult>
+
+  verifySignupOtp: (email: string, token: string) => Promise<string | null>
+
+  resendSignupOtp: (email: string) => Promise<string | null>
 
   signIn: (email: string, password: string) => Promise<string | null>
 
@@ -89,6 +99,18 @@ type AuthState = {
 
 }
 
+type RegistrationMetadata = {
+  first_name: string
+  last_name: string
+  phone: string
+  city: string
+}
+
+type RegistrationSignUpResult =
+  | { status: 'sent' }
+  | { status: 'duplicate' }
+  | { status: 'error'; message: string }
+
 export type CurrentAccountEntitlement = {
   source: 'trial' | 'paid' | 'legacy' | 'inactive'
   paymentStatus: string | null
@@ -96,6 +118,8 @@ export type CurrentAccountEntitlement = {
   paymentCurrency: string | null
   deviceLimit: number
   accessActive: boolean
+  trialExpiresAt?: string | null
+  adminTrial?: boolean
 }
 
 
@@ -119,6 +143,41 @@ function isNullableString(value: unknown): value is string | null {
 
 function isNullableNumber(value: unknown): value is number | null {
   return value === null || typeof value === 'number'
+}
+
+function isDuplicateEmailAuthError(error: { message: string; code?: string }): boolean {
+  const details = `${error.code ?? ''} ${error.message}`.toLowerCase()
+  return (
+    details.includes('email_exists') ||
+    details.includes('user_already_exists') ||
+    (details.includes('already') &&
+      (details.includes('email') || details.includes('user')) &&
+      (details.includes('registered') || details.includes('exists') || details.includes('in use')))
+  )
+}
+
+function getRegistrationAuthErrorMessage(
+  error: { message: string; status?: number; code?: string },
+  operation: 'send' | 'verify' | 'resend',
+): string {
+  const details = `${error.code ?? ''} ${error.message}`.toLowerCase()
+  if (
+    error.status === 429 ||
+    details.includes('rate limit') ||
+    details.includes('too many requests')
+  ) {
+    return 'ძალიან ბევრი მოთხოვნა გაიგზავნა. ცოტა ხანში სცადეთ ხელახლა.'
+  }
+  if (operation === 'verify') {
+    return 'კოდი არასწორია ან ვადაგასულია. გადაამოწმეთ კოდი ან მოითხოვეთ ახალი.'
+  }
+  if (details.includes('weak_password')) {
+    return 'პაროლი Supabase-ის უსაფრთხოების მოთხოვნებს ვერ აკმაყოფილებს.'
+  }
+  if (isDuplicateEmailAuthError(error)) return 'ეს ელფოსტა უკვე გამოყენებულია.'
+  return operation === 'resend'
+    ? 'კოდის ხელახლა გაგზავნა ვერ მოხერხდა. სცადეთ მოგვიანებით.'
+    : 'რეგისტრაციის კოდის გაგზავნა ვერ მოხერხდა. გადაამოწმეთ ელფოსტა და სცადეთ ხელახლა.'
 }
 
 function getSessionDiagnosticError(error: unknown) {
@@ -209,6 +268,8 @@ async function fetchCurrentAccountEntitlement(): Promise<CurrentAccountEntitleme
   const paymentCurrency: unknown = data.payment_currency
   const deviceLimit: unknown = data.device_limit
   const accessActive: unknown = data.access_active
+  const trialExpiresAt: unknown = data.trial_expires_at ?? null
+  const adminTrial: unknown = data.admin_trial
   if (
     data.status !== 'ok' ||
     !isEntitlementSource(source) ||
@@ -218,7 +279,11 @@ async function fetchCurrentAccountEntitlement(): Promise<CurrentAccountEntitleme
     typeof accessActive !== 'boolean' ||
     !isNullableString(paymentStatus) ||
     !isNullableNumber(paymentAmount) ||
-    !isNullableString(paymentCurrency)
+    !isNullableString(paymentCurrency) ||
+    !isNullableString(trialExpiresAt) ||
+    (adminTrial !== undefined && typeof adminTrial !== 'boolean') ||
+    (source === 'trial' &&
+      (typeof trialExpiresAt !== 'string' || !Number.isFinite(Date.parse(trialExpiresAt))))
   ) {
     throw new Error('Invalid get_current_account_entitlement response')
   }
@@ -229,6 +294,8 @@ async function fetchCurrentAccountEntitlement(): Promise<CurrentAccountEntitleme
     paymentCurrency,
     deviceLimit,
     accessActive,
+    trialExpiresAt,
+    ...(typeof adminTrial === 'boolean' ? { adminTrial } : {}),
   }
 }
 
@@ -379,16 +446,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [trialExpired, setTrialExpired] = useState(false)
 
+  const hasTrialEntitlement =
+    entitlement?.source === 'trial' &&
+    (profile?.subscription_status === 'trial' ||
+      profile?.subscription_status === 'expired' ||
+      profile?.subscription_status === 'cancelled')
+  const effectiveTrialExpiresAt =
+    hasTrialEntitlement
+      ? entitlement.trialExpiresAt
+      : profile?.subscription_status === 'trial'
+        ? profile.subscription_expires_at
+      : null
+
   /** Set while access is granted from the offline snapshot (epoch ms when it ends). */
   const [offlineAccessUntilMs, setOfflineAccessUntilMs] = useState<number | null>(null)
 
   useEffect(() => {
-    if (profile?.subscription_status !== 'trial' || !profile.subscription_expires_at) {
+    if (
+      !effectiveTrialExpiresAt ||
+      (profile?.subscription_status !== 'trial' &&
+        profile?.subscription_status !== 'expired' &&
+        profile?.subscription_status !== 'cancelled')
+    ) {
       setTrialExpired(false)
       return
     }
 
-    const expiresAt = new Date(profile.subscription_expires_at).getTime()
+    const expiresAt = new Date(effectiveTrialExpiresAt).getTime()
     if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
       setTrialExpired(true)
       return
@@ -397,7 +481,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTrialExpired(false)
     const timer = window.setTimeout(() => setTrialExpired(true), expiresAt - Date.now())
     return () => window.clearTimeout(timer)
-  }, [profile?.subscription_status, profile?.subscription_expires_at])
+  }, [profile?.subscription_status, effectiveTrialExpiresAt])
 
 
   // User id whose profile is currently loaded. Lets a repeated SIGNED_IN / TOKEN_REFRESHED for the
@@ -408,6 +492,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const authLifecycleVersionRef = useRef(0)
   const signedOutLocallyRef = useRef(false)
   const signOutInProgressRef = useRef(false)
+  const signupVerificationPendingRef = useRef(false)
 
   /**
    * Grants access from the offline snapshot when the server cannot be reached. Returns false
@@ -713,6 +798,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         applyAuthSession(null)
         return
       }
+      if (signupVerificationPendingRef.current) return
       if (signOutInProgressRef.current) return
       if (signedOutLocallyRef.current) {
         const signedOutVersion = authLifecycleVersionRef.current
@@ -745,6 +831,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
   }, [loadProfile])
+
+  useEffect(() => {
+    const userId = session?.user.id
+    const status = profile?.subscription_status
+    const trialEligible =
+      status === 'trial' || status === 'expired' || status === 'cancelled'
+    const trialSyncNeeded =
+      entitlement === null ||
+      entitlement.source === 'trial' ||
+      entitlement.source === 'inactive'
+    if (
+      !userId ||
+      !profileReady ||
+      deviceBinding ||
+      !trialEligible ||
+      !trialSyncNeeded ||
+      !profile
+    ) return
+
+    let mounted = true
+    const synchronizeTrialEntitlement = async () => {
+      if (!mounted || (typeof navigator !== 'undefined' && navigator.onLine === false)) return
+      try {
+        const currentEntitlement = await fetchCurrentAccountEntitlement()
+        if (!mounted || !currentEntitlement) return
+        setEntitlement(currentEntitlement)
+        setEntitlementStatusUnavailable(false)
+        setServerAccess(currentEntitlement.accessActive)
+        if (currentEntitlement.accessActive) {
+          saveOfflineAuthSnapshot({
+            userId,
+            deviceFingerprint: getDeviceFingerprint(),
+            profile,
+            entitlement: currentEntitlement,
+          })
+        } else {
+          clearOfflineAuthSnapshot()
+        }
+      } catch (error) {
+        if (isTransientNetworkFailure(error)) {
+          console.warn('Trial entitlement refresh skipped during a temporary network failure:', error)
+          return
+        }
+        console.error('Trial entitlement refresh failed:', error)
+      }
+    }
+
+    const intervalId = window.setInterval(() => {
+      void synchronizeTrialEntitlement()
+    }, 5_000)
+    window.addEventListener('focus', synchronizeTrialEntitlement)
+    return () => {
+      mounted = false
+      window.clearInterval(intervalId)
+      window.removeEventListener('focus', synchronizeTrialEntitlement)
+    }
+  }, [session?.user.id, profileReady, deviceBinding, profile, entitlement?.source])
 
   // Offline access lifecycle: re-verify with the server as soon as the network is back (and
   // periodically while online, e.g. after a captive portal), and end access exactly when the
@@ -1089,6 +1232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const supabase = getSupabase()
+    signupVerificationPendingRef.current = false
     signOutInProgressRef.current = true
     signedOutLocallyRef.current = true
     authLifecycleVersionRef.current += 1
@@ -1301,22 +1445,112 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 
 
-  const signUp = useCallback(async (email: string, password: string, fullName: string) => {
-
+  const signUp = useCallback(async (
+    email: string,
+    password: string,
+    metadata: RegistrationMetadata,
+  ): Promise<RegistrationSignUpResult> => {
     const supabase = getSupabase()
+    signupVerificationPendingRef.current = true
 
-    const { error } = await supabase.auth.signUp({
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            ...metadata,
+            full_name: `${metadata.first_name} ${metadata.last_name}`.trim(),
+          },
+        },
+      })
 
-      email,
+      if (error) {
+        signupVerificationPendingRef.current = false
+        if (isDuplicateEmailAuthError(error)) return { status: 'duplicate' }
+        return { status: 'error', message: getRegistrationAuthErrorMessage(error, 'send') }
+      }
 
-      password,
+      if (data.user?.identities?.length === 0) {
+        signupVerificationPendingRef.current = false
+        return { status: 'duplicate' }
+      }
 
-      options: { data: { full_name: fullName } },
+      if (data.session || data.user?.email_confirmed_at) {
+        if (data.session) {
+          let signOutFailed = false
+          try {
+            const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
+            signOutFailed = Boolean(signOutError)
+          } catch {
+            signOutFailed = true
+          }
+          signedOutLocallyRef.current = true
+          if (signOutFailed) {
+            return {
+              status: 'error',
+              message: 'ელფოსტის დადასტურება გამორთულია და სესიის უსაფრთხოდ დახურვა ვერ მოხერხდა. მიმართეთ ადმინისტრატორს.',
+            }
+          }
+        } else {
+          signupVerificationPendingRef.current = false
+        }
+        return {
+          status: 'error',
+          message: 'Supabase-ში Email confirmation გამორთულია. რეგისტრაციის გასაგრძელებლად ჩართეთ ელფოსტის დადასტურება.',
+        }
+      }
 
-    })
+      if (!data.user) {
+        signupVerificationPendingRef.current = false
+        return {
+          status: 'error',
+          message: 'რეგისტრაცია ვერ დაიწყო. სცადეთ მოგვიანებით.',
+        }
+      }
 
-    return error?.message ?? null
+      return { status: 'sent' }
+    } catch {
+      signupVerificationPendingRef.current = false
+      return {
+        status: 'error',
+        message: 'სერვერთან დაკავშირება ვერ მოხერხდა. შეამოწმეთ ინტერნეტი და სცადეთ ხელახლა.',
+      }
+    }
+  }, [])
 
+  const verifySignupOtp = useCallback(async (email: string, token: string) => {
+    const supabase = getSupabase()
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email,
+        token,
+        type: 'signup',
+      })
+      if (error) return getRegistrationAuthErrorMessage(error, 'verify')
+      if (!data.session || !data.user?.email_confirmed_at) {
+        if (data.session) await supabase.auth.signOut({ scope: 'local' })
+        return 'ელფოსტის დადასტურება ვერ დადასტურდა. მოითხოვეთ ახალი კოდი.'
+      }
+
+      signupVerificationPendingRef.current = false
+      signedOutLocallyRef.current = false
+      setSignOutWarning(null)
+      setSession(data.session)
+      return null
+    } catch {
+      return 'კოდის შემოწმება ვერ მოხერხდა. შეამოწმეთ ინტერნეტი და სცადეთ ხელახლა.'
+    }
+  }, [])
+
+  const resendSignupOtp = useCallback(async (email: string) => {
+    const supabase = getSupabase()
+    try {
+      const { error } = await supabase.auth.resend({ type: 'signup', email })
+      return error ? getRegistrationAuthErrorMessage(error, 'resend') : null
+    } catch {
+      return 'კოდის ხელახლა გაგზავნა ვერ მოხერხდა. შეამოწმეთ ინტერნეტი და სცადეთ ხელახლა.'
+    }
   }, [])
 
 
@@ -1324,6 +1558,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (email: string, password: string) => {
 
     setSignOutWarning(null)
+    signupVerificationPendingRef.current = false
     signedOutLocallyRef.current = false
     authLifecycleVersionRef.current += 1
 
@@ -1354,6 +1589,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = useCallback(async (redirectPath?: string | null) => {
 
     setSignOutWarning(null)
+    signupVerificationPendingRef.current = false
     signedOutLocallyRef.current = false
     authLifecycleVersionRef.current += 1
 
@@ -1410,12 +1646,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const appReady = !loading && profileReady
 
+  const adminTrialAccess = Boolean(
+    hasTrialEntitlement &&
+    effectiveTrialExpiresAt &&
+    (entitlement?.adminTrial ??
+      (profile?.subscription_status !== 'trial' ||
+        !profile.subscription_expires_at ||
+        Date.parse(effectiveTrialExpiresAt) !== Date.parse(profile.subscription_expires_at))),
+  )
   const hasAccess =
-    isAccessActive(profile) && serverAccess && !deviceBinding && !deviceBlocked && !trialExpired
+    isAccessActive(profile, effectiveTrialExpiresAt) &&
+    serverAccess &&
+    !deviceBinding &&
+    !deviceBlocked &&
+    !trialExpired
 
-  const needsPlanSelection = Boolean(profile && hasAccess && profileNeedsPlan(profile))
+  const needsPlanSelection = Boolean(
+    profile &&
+    hasAccess &&
+    !adminTrialAccess &&
+    profileNeedsPlan(profile),
+  )
 
-  const features = useMemo(() => resolvePlanFeatures(profile), [profile])
+  const features = useMemo(
+    () => resolvePlanFeatures(profile, effectiveTrialExpiresAt),
+    [profile, effectiveTrialExpiresAt],
+  )
 
 
 
@@ -1436,6 +1692,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       hasAccess,
 
+      adminTrialAccess,
+
       needsPlanSelection,
 
       features,
@@ -1451,6 +1709,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       selectPlan,
 
       signUp,
+
+      verifySignupOtp,
+
+      resendSignupOtp,
 
       signIn,
 
@@ -1489,6 +1751,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       signUp,
 
+      verifySignupOtp,
+
+      resendSignupOtp,
+
       signIn,
 
       signInWithGoogle,
@@ -1515,6 +1781,10 @@ export function useAuth() {
 
   return ctx
 
+}
+
+export function useOptionalAuth() {
+  return useContext(AuthContext)
 }
 
 

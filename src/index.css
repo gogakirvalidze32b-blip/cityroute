@@ -2432,6 +2432,11 @@ button:disabled {
   gap: 0.35rem;
 }
 
+.exam-preview__zoom-controls--route {
+  bottom: 0.55rem;
+  z-index: 500;
+}
+
 .exam-preview__zoom-btn {
   width: 2.35rem;
   height: 2.35rem;

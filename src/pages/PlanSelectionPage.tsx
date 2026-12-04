@@ -1,6 +1,7 @@
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AppBrand } from '@/components/AppBrand'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
+import { SupportButton } from '@/components/support/SupportLinks'
 import { PaymentButton } from '@/components/PaymentButton'
 import { DrivingSchoolPackages } from '@/components/DrivingSchoolPackages'
 import { useOnlineStatus } from '@/lib/online-status'
@@ -65,11 +66,13 @@ export function PlanSelectionPage() {
 
   const chosen = 'premium'
   const isFirstPick = needsPlanSelection
+  const trialExpiresAt = entitlement?.source === 'trial' ? entitlement.trialExpiresAt : undefined
   const trialActive =
     entitlement?.source === 'trial' &&
-    profile?.subscription_status === 'trial' &&
-    profile.subscription_expires_at !== null &&
-    new Date(profile.subscription_expires_at).getTime() > Date.now()
+    (profile?.subscription_status === 'trial' ||
+      profile?.subscription_status === 'expired' ||
+      profile?.subscription_status === 'cancelled') &&
+    isAccessActive(profile, trialExpiresAt)
   const activeSubscription =
     profile?.subscription_status === 'active' && isAccessActive(profile)
   const paidSubscriptionActive = activeSubscription && entitlement?.source === 'paid'
@@ -330,6 +333,10 @@ export function PlanSelectionPage() {
             {!entitlementStatusUnavailable && (
               <>
                 <p className="subscription-trial-copy">ან გააგრძელე 12-საათიანი უფასო საცდელი პერიოდით:</p>
+                <div className="subscription-trial-support" data-testid="trial-activation-support">
+                  <p>საცდელი ვერსიის გააქტიურებისთვის დაუკავშირდით ადმინისტრატორს.</p>
+                  <SupportButton />
+                </div>
                 <button
                   type="button"
                   className="subscription-trial-button"
@@ -343,7 +350,15 @@ export function PlanSelectionPage() {
             </>
             )}
             {signOutError && <p className="subscription-error" role="alert">{signOutError}</p>}
-            <button type="button" className="subscription-signout" onClick={() => void handleSignOut()}>
+            <button
+              type="button"
+              className="logout-button subscription-signout"
+              onClick={() => void handleSignOut()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 17l5-5-5-5M15 12H3" />
+                <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
+              </svg>
               ანგარიშიდან გასვლა
             </button>
           </div>

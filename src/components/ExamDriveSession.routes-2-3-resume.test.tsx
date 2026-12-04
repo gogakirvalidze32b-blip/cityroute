@@ -17,7 +17,7 @@ import {
 } from '@/lib/pure-route-geometry'
 import { identifyRoundaboutGateTarget } from '@/lib/pin-audio'
 import { resolveDemoPinChainage } from '@/lib/preview-gps-demo-pin'
-import type { GpsPosition } from '@/lib/gps'
+import { requestGpsOnce, type GpsPosition } from '@/lib/gps'
 import { resolvePinAudioUrl } from '@/data/route-audio'
 import { ROUTE_FINISH_PIN_RANGES } from '@/data/route-finish'
 import { loadRoutePinProgress, saveRoutePinProgress } from '@/lib/route-pin-progress'
@@ -669,6 +669,53 @@ describe('Telavi field-test routes keep strict progress and resume on production
     expect(screen.getByRole('button', { name: 'PIN-ის არჩევა ავტომატურად' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'PIN-ის არჩევა ხელით' }).getAttribute('aria-pressed')).toBe('false')
     expect(screen.queryByRole('combobox', { name: 'PIN-ების არჩევა' })).toBeNull()
+  })
+
+  it('lets Trial users view the route but blocks starting or resuming an exam', async () => {
+    const route = routeBySlug('route-1')
+    const pin = pinAt(route, 1)
+    const onUpgradeToPremium = vi.fn()
+    saveActiveExam({
+      routeId: route.id,
+      routeSlug: route.slug,
+      routeName: route.name_ka,
+      phase: 'active',
+      exam: createExamSession(route.id, route.name_ka),
+      userPos: [pin.lat, pin.lng],
+      heading: 0,
+      speedKmh: 5,
+      elapsedMs: 1000,
+      triggeredPins: [],
+      triggeredSortOrders: [],
+      lastPassedSortOrder: null,
+      nextSortOrder: 1,
+      savedAt: Date.now(),
+    })
+
+    render(
+      <ExamDriveSession
+        route={route}
+        examStartAllowed={false}
+        onUpgradeToPremium={onUpgradeToPremium}
+      />,
+    )
+
+    expect(await screen.findByTestId('preview')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '▶ გამოცდის დაწყება' })).toBeTruthy()
+    vi.mocked(requestGpsOnce).mockClear()
+
+    await userEvent.setup().click(screen.getByRole('button', { name: '▶ გამოცდის დაწყება' }))
+
+    expect(screen.getByTestId('trial-start-blocked').textContent).toBe(
+      'გამოცდის დასაწყებად საჭიროა Premium-ის შეძენა',
+    )
+    expect(screen.getByTestId('preview')).toBeTruthy()
+    expect(screen.queryByTestId('next-pin')).toBeNull()
+    expect(requestGpsOnce).not.toHaveBeenCalled()
+    expect(loadActiveExam(route.id, route.slug, route.name_ka)).not.toBeNull()
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Premium-ის შეძენა' }))
+    expect(onUpgradeToPremium).toHaveBeenCalledOnce()
   })
 
   it('discards a manual PIN choice when switching back to automatic mode', async () => {

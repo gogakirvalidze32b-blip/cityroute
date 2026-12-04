@@ -13,13 +13,17 @@ export const IPHONE_INSTALL_NOTE = 'iPhone: გახსენი Safari-ში 
  * (shared `useAndroidInstall`, incl. waiting for a late `beforeinstallprompt`), no step
  * list. iPhone/iPad: one short line, since iOS offers no install prompt.
  */
-export function OfflineInstallCard() {
-  const { androidInstallable, busy, install, stepsOpen } = useAndroidInstall()
+export function OfflineInstallCard({
+  showInstallButtonWhenUnavailable = false,
+}: {
+  showInstallButtonWhenUnavailable?: boolean
+}) {
+  const { androidInstallable, busy, canPrompt, install, standalone, stepsOpen } = useAndroidInstall()
   const platform = installPlatform()
 
-  if (platform !== 'android' && platform !== 'ios') return null
+  if (platform === null && !standalone && !showInstallButtonWhenUnavailable) return null
 
-  if (platform === 'android' && !androidInstallable) {
+  if (standalone || (platform === 'android' && !androidInstallable)) {
     return (
       <section className="offline-install is-ready" aria-labelledby="offline-install-title" data-testid="offline-install">
         <div className="offline-install__head">
@@ -42,22 +46,28 @@ export function OfflineInstallCard() {
           <p className="offline-install__status">დააინსტალირე აპი ტელეფონში სწრაფი და მარტივი გამოყენებისთვის.</p>
         </div>
       </div>
-      {platform === 'android' && (
+      {(platform === 'android' || canPrompt || (showInstallButtonWhenUnavailable && platform !== 'ios')) && (
         <>
           <button type="button" className="offline-install__button" disabled={busy} onClick={() => void install()}>
-            <span aria-hidden="true">⬇</span> {busy ? 'მზადდება…' : 'აპის ინსტალაცია (Android)'}
+            <span aria-hidden="true">⬇</span> {busy ? 'მზადდება…' : platform === 'android' ? 'აპის ინსტალაცია (Android)' : 'Install'}
           </button>
           {stepsOpen && (
             <p className="offline-install__status" role="status">
-              ეს ბრაუზერი პირდაპირ ინსტალაციას არ გვთავაზობს — გახსენი cityroute.ge Google Chrome-ში.
+              {platform === 'android'
+                ? 'ეს ბრაუზერი პირდაპირ ინსტალაციას არ გვთავაზობს — გახსენი cityroute.ge Google Chrome-ში.'
+                : 'ამ ბრაუზერში პირდაპირი ინსტალაციის ფანჯარა მიუწვდომელია. გამოიყენე ბრაუზერის მენიუ და აირჩიე Install CityRoute, თუ ეს ვარიანტი ხელმისაწვდომია.'}
             </p>
           )}
         </>
       )}
-      <p className="offline-install__ios">{IPHONE_INSTALL_NOTE}</p>
-      <a className="offline-install__link" href={INSTALL_PAGE_URL}>
-        ინსტალაციის გვერდი: cityroute.ge/install
-      </a>
+      {platform !== null && (
+        <>
+          <p className="offline-install__ios">{IPHONE_INSTALL_NOTE}</p>
+          <a className="offline-install__link" href={INSTALL_PAGE_URL}>
+            ინსტალაციის გვერდი: cityroute.ge/install
+          </a>
+        </>
+      )}
     </section>
   )
 }

@@ -25,6 +25,8 @@ export type OfflineEntitlement = {
   paymentCurrency: string | null
   deviceLimit: number
   accessActive: boolean
+  trialExpiresAt?: string | null
+  adminTrial?: boolean
 }
 
 export type OfflineAuthSnapshot = {
@@ -54,18 +56,50 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Same rule as isAccessActive(), evaluated at `now`. */
-export function profileAccessActiveAt(profile: Profile, now: number): boolean {
-  const expiresAt = profile.subscription_expires_at
+export function profileAccessActiveAt(
+  profile: Profile,
+  now: number,
+  trialExpiresAt?: string | null,
+): boolean {
+  const expiresAt =
+    (profile.subscription_status === 'trial' ||
+      profile.subscription_status === 'expired' ||
+      profile.subscription_status === 'cancelled') &&
+    trialExpiresAt !== undefined
+    ? trialExpiresAt
+    : profile.subscription_expires_at
   const expiry = expiresAt === null ? null : new Date(expiresAt).getTime()
+  if (
+    (profile.subscription_status === 'expired' || profile.subscription_status === 'cancelled') &&
+    (trialExpiresAt === undefined || trialExpiresAt === null)
+  ) return false
   if (profile.subscription_status === 'active') return expiry === null || (Number.isFinite(expiry) && (expiry as number) > now)
-  if (profile.subscription_status === 'trial') return expiry !== null && Number.isFinite(expiry) && (expiry as number) > now
+  if (
+    profile.subscription_status === 'trial' ||
+    profile.subscription_status === 'expired' ||
+    profile.subscription_status === 'cancelled'
+  ) {
+    return expiry !== null && Number.isFinite(expiry) && expiry > now
+  }
   return false
 }
 
-/** When offline access ends for this snapshot: min(verifiedAt + 24 h, subscription expiry). */
-export function offlineAccessUntil(snapshot: Pick<OfflineAuthSnapshot, 'verifiedAt' | 'profile'>): number {
+/** When offline access ends: min(verifiedAt + 24 h, the effective subscription expiry). */
+export function offlineAccessUntil(
+  snapshot: Pick<OfflineAuthSnapshot, 'verifiedAt' | 'profile'> &
+    Partial<Pick<OfflineAuthSnapshot, 'entitlement'>>,
+): number {
   const graceEnd = snapshot.verifiedAt + OFFLINE_AUTH_GRACE_MS
-  const expiresAt = snapshot.profile.subscription_expires_at
+  const trialExpiresAt = snapshot.entitlement?.source === 'trial'
+    ? snapshot.entitlement.trialExpiresAt
+    : undefined
+  const expiresAt =
+    (snapshot.profile.subscription_status === 'trial' ||
+      snapshot.profile.subscription_status === 'expired' ||
+      snapshot.profile.subscription_status === 'cancelled') &&
+    trialExpiresAt !== undefined
+    ? trialExpiresAt
+    : snapshot.profile.subscription_expires_at
   const expiry = expiresAt === null ? Number.POSITIVE_INFINITY : new Date(expiresAt).getTime()
   return Math.min(graceEnd, Number.isFinite(expiry) ? expiry : graceEnd)
 }
@@ -106,7 +140,11 @@ export function saveOfflineAuthSnapshot(
   if (
     !storage ||
     input.profile.id !== input.userId ||
-    !profileAccessActiveAt(input.profile, now) ||
+    !profileAccessActiveAt(
+      input.profile,
+      now,
+      input.entitlement?.source === 'trial' ? input.entitlement.trialExpiresAt : undefined,
+    ) ||
     (input.entitlement !== null && !input.entitlement.accessActive)
   ) {
     clearOfflineAuthSnapshot(storage)
@@ -167,7 +205,12 @@ export function checkOfflineAuth(
     return { ok: false, reason: 'clock' }
   }
   if (snapshot.entitlement !== null && !snapshot.entitlement.accessActive) return { ok: false, reason: 'not-entitled' }
-  if (!profileAccessActiveAt(snapshot.profile, now)) return { ok: false, reason: 'subscription-expired' }
+  const trialExpiresAt = snapshot.entitlement?.source === 'trial'
+    ? snapshot.entitlement.trialExpiresAt
+    : undefined
+  if (!profileAccessActiveAt(snapshot.profile, now, trialExpiresAt)) {
+    return { ok: false, reason: 'subscription-expired' }
+  }
   const until = offlineAccessUntil(snapshot)
   if (now >= until) return { ok: false, reason: 'grace-expired' }
   if (options.touch !== false && now > snapshot.lastSeenAt) {

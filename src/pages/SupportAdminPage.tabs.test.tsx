@@ -41,6 +41,14 @@ vi.mock('@/components/admin/PremiumAdminPanel', () => ({
   },
 }))
 
+const trialPanel = vi.hoisted(() => ({ render: vi.fn() }))
+vi.mock('@/components/admin/TrialAdminPanel', () => ({
+  TrialAdminPanel: () => {
+    trialPanel.render()
+    return <h2>Trial access panel</h2>
+  },
+}))
+
 import { SupportAdminPage } from './SupportAdminPage'
 
 function LocationProbe() {
@@ -94,7 +102,7 @@ describe('/support-admin section tabs', () => {
     expect(screen.queryByRole('tab', { name: 'მხარდაჭერის ჩატი' })).toBeNull()
     expect(api.adminListConversations).not.toHaveBeenCalled()
     expect(screen.queryByRole('link', { name: /უკან/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'ანგარიშიდან გასვლა' }))
+    fireEvent.click(screen.getByRole('button', { name: 'გამოსვლა' }))
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce())
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
   })
@@ -103,14 +111,17 @@ describe('/support-admin section tabs', () => {
     renderAt()
     expect(await screen.findByRole('tab', { name: 'მხარდაჭერის ჩატი' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'ავტოსკოლები' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'ანგარიშიდან გასვლა' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'გამოსვლა' })).toBeInTheDocument()
   })
 
-  it('other admins keep the page exactly as before (no extra sign-out button)', async () => {
+  it('lets every authorized admin sign out and redirects after clearing the session', async () => {
     auth.value = { user: { id: 'admin-2', email: 'gogakirvalidze@gmail.com' }, loading: false }
     renderAt()
     expect(await screen.findByRole('tab', { name: 'მხარდაჭერის ჩატი' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'ანგარიშიდან გასვლა' })).toBeNull()
+    const signOutButton = screen.getByRole('button', { name: 'გამოსვლა' })
+    fireEvent.click(signOutButton)
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce())
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
   })
 
   it('opens on Support Chat by default, with the existing chat workspace', async () => {
@@ -133,6 +144,21 @@ describe('/support-admin section tabs', () => {
     expect(screen.getByRole('tab', { name: 'Premium' })).toHaveAttribute('aria-selected', 'true')
     expect(api.adminListConversations).not.toHaveBeenCalled()
     expect(panel.render).not.toHaveBeenCalled()
+  })
+
+  it('?tab=trial opens Trial management only for an admin, without loading the chat list', async () => {
+    renderAt('/support-admin?tab=trial')
+    expect(await screen.findByRole('heading', { name: 'Trial access panel' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Trial წვდომა' })).toHaveAttribute('aria-selected', 'true')
+    expect(api.adminListConversations).not.toHaveBeenCalled()
+  })
+
+  it('non-admin never sees Trial management', async () => {
+    api.checkIsSupportAdmin.mockResolvedValue(false)
+    renderAt('/support-admin?tab=trial')
+    expect(await screen.findByText('წვდომა შეზღუდულია')).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Trial წვდომა' })).toBeNull()
+    expect(trialPanel.render).not.toHaveBeenCalled()
   })
 
   it('non-admin never sees the Premium panel', async () => {
@@ -158,5 +184,16 @@ describe('/support-admin section tabs', () => {
     expect(afterChat.has('tab')).toBe(false)
     expect(afterChat.get('c')).toBe('conv-2')
     expect(await screen.findByPlaceholderText('დაწერე პასუხი...')).toBeInTheDocument()
+  })
+
+  it('switching to Trial keeps the conversation query parameter', async () => {
+    renderAt('/support-admin?c=conv-2')
+    expect(await screen.findByPlaceholderText('დაწერე პასუხი...')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Trial წვდომა' }))
+    expect(await screen.findByRole('heading', { name: 'Trial access panel' })).toBeInTheDocument()
+    const params = new URLSearchParams(screen.getByTestId('location').textContent ?? '')
+    expect(params.get('tab')).toBe('trial')
+    expect(params.get('c')).toBe('conv-2')
   })
 })

@@ -1,11 +1,10 @@
 /* Driving Schools tab of /support-admin. Self-contained styles. */
-.dsa-page { box-sizing: border-box; padding: 16px; color: #eaf6fb; background: #061722; }
-.dsa-title { max-width: 1200px; margin: 0 auto 12px; font-size: 20px; }
-.dsa-layout { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; max-width: 1200px; margin: 0 auto; }
-@media (max-width: 760px) { .dsa-layout { grid-template-columns: 1fr; } }
-.dsa-list, .dsa-detail { min-width: 0; padding: 14px; background: #0b2433; border: 1px solid #1d4456; border-radius: 14px; }
+.dsa-page { box-sizing: border-box; min-height: 100%; padding: clamp(12px, 2vw, 24px); color: #eaf6fb; background: #061722; }
+.dsa-title { max-width: 1400px; margin: 0 auto 12px; font-size: clamp(18px, 2vw, 22px); }
+.dsa-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: clamp(10px, 1.5vw, 18px); max-width: 1400px; margin: 0 auto; }
+.dsa-list, .dsa-detail { min-width: 0; padding: clamp(10px, 1.5vw, 16px); background: #0b2433; border: 1px solid #1d4456; border-radius: 14px; }
 .dsa-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.dsa-filters button { padding: 6px 10px; color: inherit; background: transparent; border: 1px solid #2b5a6e; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; }
+.dsa-filters button { min-height: 38px; padding: 6px 10px; color: inherit; background: transparent; border: 1px solid #2b5a6e; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; }
 .dsa-filters button.is-active { color: #06212e; background: #45e0cc; border-color: #45e0cc; }
 .dsa-filters .dsa-refresh { margin-left: auto; }
 .dsa-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -18,20 +17,25 @@
 .dsa-status--rejected { color: #fff; background: #c4404b; }
 .dsa-detail h2 { margin-top: 0; overflow-wrap: anywhere; }
 .dsa-detail h3 { margin: 18px 0 8px; font-size: 15px; }
-.dsa-fields { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
+.dsa-fields { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
 .dsa-fields dt { color: #8fb0be; }
 .dsa-fields dd { margin: 0; overflow-wrap: anywhere; }
 .dsa-pre { white-space: pre-wrap; }
-.dsa-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dsa-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; scrollbar-color: #2de0c0 #081f2f; scrollbar-width: thin; }
+.dsa-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 12px; }
 .dsa-table th, .dsa-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #1d4456; }
+.dsa-table th { color: #8fb0be; font-weight: 650; white-space: nowrap; }
+.dsa-table-wrap::-webkit-scrollbar { height: 6px; }
+.dsa-table-wrap::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(45, 224, 192, 0.7); }
+.dsa-table-wrap::-webkit-scrollbar-thumb:hover { background: #55f2d5; }
 .dsa-box { margin-top: 18px; padding: 12px; border: 1px solid #2b5a6e; border-radius: 12px; }
 .dsa-box h3 { margin-top: 0; }
 .dsa-field { display: grid; gap: 5px; margin-bottom: 10px; font-size: 12px; }
-.dsa-field textarea, .dsa-field input { box-sizing: border-box; width: 100%; padding: 8px 10px; color: #0b1d26; font: inherit; font-size: 14px; border: 1px solid #2b5a6e; border-radius: 8px; }
+.dsa-field textarea, .dsa-field input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; color: #0b1d26; font: inherit; font-size: 14px; border: 1px solid #2b5a6e; border-radius: 8px; }
 .dsa-field--short { max-width: 140px; }
-.dsa-radio { display: flex; gap: 16px; margin-bottom: 10px; font-size: 14px; }
+.dsa-radio { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 10px; font-size: 14px; }
 .dsa-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.dsa-button { display: inline-block; padding: 9px 14px; color: inherit; text-decoration: none; background: transparent; border: 1px solid #2b5a6e; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.dsa-button { display: inline-block; min-height: 40px; padding: 9px 14px; color: inherit; text-decoration: none; background: transparent; border: 1px solid #2b5a6e; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .dsa-button:disabled { opacity: .55; cursor: not-allowed; }
 .dsa-button--primary { color: #06212e; background: #45e0cc; border-color: #45e0cc; }
 .dsa-button--danger { color: #fff; background: #c4404b; border-color: #c4404b; }
@@ -40,11 +44,40 @@
 .dsa-success { margin: 10px 0; padding: 8px 10px; color: #d4fff6; background: #0f3b35; border: 1px solid #2a7d70; border-radius: 8px; font-size: 13px; }
 .dsa-warning { color: #f4d8a4; }
 .dsa-dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .6); }
-.dsa-dialog { width: 100%; max-width: 440px; padding: 20px; background: #0b2433; border: 1px solid #45e0cc; border-radius: 14px; }
+.dsa-dialog { box-sizing: border-box; width: 100%; max-width: 440px; max-height: calc(100dvh - 32px); padding: 20px; overflow-y: auto; background: #0b2433; border: 1px solid #45e0cc; border-radius: 14px; scrollbar-color: #2de0c0 #081f2f; scrollbar-width: thin; }
+.dsa-dialog::-webkit-scrollbar { width: 7px; }
+.dsa-dialog::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(45, 224, 192, 0.7); }
+.dsa-dialog::-webkit-scrollbar-thumb:hover { background: #55f2d5; }
 .dsa-dialog h2 { margin-top: 0; font-size: 18px; }
 
-/* /support-admin section tabs (Support Chat | Driving Schools). */
-.sa-sections { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; background: #061722; border-bottom: 1px solid #1d4456; }
-.sa-sections button { padding: 7px 14px; color: #eaf6fb; background: transparent; border: 1px solid #2b5a6e; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+/* /support-admin section tabs and persistent logout action. */
+.sa-sections { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 6px; min-width: 0; padding: 0; background: transparent; }
+.sa-sections button { min-height: 42px; padding: 7px 14px; color: #eaf6fb; background: transparent; border: 1px solid #2b5a6e; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .sa-sections button.is-active { color: #06212e; background: #45e0cc; border-color: #45e0cc; }
-.sa-sections .sa-signout { margin-left: auto; }
+.sa-signout { flex: 0 0 auto; }
+
+@media (max-width: 760px) {
+  .dsa-page { padding: 12px; }
+  .dsa-layout { grid-template-columns: minmax(0, 1fr); }
+  .dsa-list, .dsa-detail { padding: 11px; }
+  .dsa-fields { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .dsa-fields dt { margin-top: 7px; }
+  .dsa-fields dd { padding-left: 8px; }
+  .dsa-table { min-width: 0; display: block; }
+  .dsa-table thead { display: none; }
+  .dsa-table tbody { display: grid; gap: 8px; }
+  .dsa-table tr { display: grid; gap: 5px; padding: 9px 10px; background: #0f2e40; border: 1px solid #1d4456; border-radius: 10px; }
+  .dsa-table td { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 10px; padding: 2px 0; border: 0; overflow-wrap: anywhere; }
+  .dsa-table td::before { content: attr(data-label); color: #8fb0be; }
+  .dsa-field textarea, .dsa-field input { font-size: 16px; }
+  .dsa-actions .dsa-button { min-height: 42px; }
+  .dsa-dialog-backdrop { align-items: start; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+  .dsa-dialog { margin: auto 0; padding: 16px; }
+  .sa-sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .sa-sections button { min-width: 0; padding: 6px 4px; font-size: 12px; white-space: normal; }
+  .sa-signout { align-self: flex-end; }
+}
+
+@media (max-width: 380px) {
+  .sa-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

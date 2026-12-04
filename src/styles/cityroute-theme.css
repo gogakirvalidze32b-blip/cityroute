@@ -270,6 +270,53 @@ textarea::placeholder {
   border-color: var(--cr-border);
 }
 
+.logout-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 7px 14px;
+  color: #d7fff8;
+  background: rgba(15, 118, 110, 0.16);
+  border: 1px solid #247a75;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.logout-button svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.logout-button:hover:not(:disabled) {
+  border-color: #45e0cc;
+  background: rgba(15, 118, 110, 0.32);
+}
+
+.logout-button:focus-visible {
+  outline: 2px solid #eaf6fb;
+  outline-offset: 2px;
+}
+
+.logout-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .home-page .support-button {
   color: var(--cr-turquoise-bright);
   background: rgba(0, 205, 181, 0.08);
@@ -2085,6 +2132,7 @@ textarea::placeholder {
 .subscription-option:focus-visible,
 .subscription-trial-button:focus-visible,
 .subscription-signout:focus-visible,
+.logout-button:focus-visible,
 .subscription-page .payment-button:focus-visible,
 .support-page button:focus-visible,
 .sa-layout button:focus-visible,
@@ -2187,6 +2235,25 @@ textarea::placeholder {
   color: var(--cr-text);
   background: rgba(178, 199, 210, 0.07);
   border-color: var(--cr-border);
+}
+
+.subscription-page .subscription-signout.logout-button {
+  display: inline-flex;
+  min-height: 42px;
+  padding: 7px 14px;
+  color: #d7fff8;
+  background: rgba(15, 118, 110, 0.16);
+  border-color: #247a75;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.subscription-signout.logout-button:hover:not(:disabled) {
+  color: #d7fff8;
+  background: rgba(15, 118, 110, 0.32);
+  border-color: #45e0cc;
 }
 
 .subscription-error,

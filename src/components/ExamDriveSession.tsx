@@ -330,6 +330,8 @@ type Props = {
   offlineMaps?: boolean
   planFeaturesOverride?: PlanFeatures
   debugPanels?: boolean
+  examStartAllowed?: boolean
+  onUpgradeToPremium?: () => void
 }
 
 export type PreviewDemoStartOptions = {
@@ -359,8 +361,12 @@ export function ExamDriveSession({
   offlineMaps = false,
   planFeaturesOverride,
   debugPanels,
+  examStartAllowed = true,
+  onUpgradeToPremium,
 }: Props) {
   const features = usePlanFeatures(planFeaturesOverride)
+  const examStartAllowedRef = useRef(examStartAllowed)
+  examStartAllowedRef.current = examStartAllowed
   const debugPanelEnabled = debugPanels ?? SPEED_LIMIT_DEBUG_PANEL
   
   // Try to restore saved exam state (slug survives local-route-* → Supabase UUID)
@@ -372,13 +378,14 @@ export function ExamDriveSession({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [route.id, route.slug, route.name_ka, persistenceScope, savedEpoch],
   )
-  const savedState =
-    localSavedState ??
-    (remoteSavedState?.routeSlug === route.slug &&
-    remoteSavedState.userId === userId &&
-    remoteSavedState.deviceId === deviceId
-      ? remoteSavedState
-      : null)
+  const savedState = examStartAllowed
+    ? localSavedState ??
+      (remoteSavedState?.routeSlug === route.slug &&
+      remoteSavedState.userId === userId &&
+      remoteSavedState.deviceId === deviceId
+        ? remoteSavedState
+        : null)
+    : null
   const [remotePersistenceError, setRemotePersistenceError] = useState<string | null>(null)
   const [remoteSessionLoading, setRemoteSessionLoading] = useState(
     Boolean(REMOTE_EXAM_SESSION_BACKEND_ENABLED && isSupabaseConfigured && userId && deviceId),
@@ -433,6 +440,10 @@ export function ExamDriveSession({
   const [phase, setPhase] = useState<Phase>(() =>
     savedState?.phase === 'summary' ? 'summary' : savedState ? 'active' : 'preview',
   )
+  const [trialStartBlocked, setTrialStartBlocked] = useState(false)
+  useEffect(() => {
+    setTrialStartBlocked(false)
+  }, [route.slug, examStartAllowed])
   const sessionStartModeRef = useRef<'automatic' | 'manual'>(savedState?.startMode ?? 'manual')
   // The manual choice is kept per route (slug + scope), so a refresh keeps it and another route never sees it.
   const [previewSelectionMode, setPreviewSelectionMode] = useState<'automatic' | 'manual'>(() =>
@@ -1212,7 +1223,9 @@ export function ExamDriveSession({
       return
     }
 
-    const saved = loadActiveExam(route.id, route.slug, route.name_ka, persistenceScope)
+    const saved = examStartAllowed
+      ? loadActiveExam(route.id, route.slug, route.name_ka, persistenceScope)
+      : null
 
     if (saved) {
       if (resumedSlugRef.current !== route.slug) {
@@ -1414,7 +1427,7 @@ export function ExamDriveSession({
 
     // Slug says a session exists; local id may not have matched yet. Do not reset to preview
     // and do not clobber MAP/PANEL — hydrate above restores driveView once the slug matches.
-    if (hasSavedExamForSlug(route.slug, route.name_ka, persistenceScope)) {
+    if (examStartAllowed && hasSavedExamForSlug(route.slug, route.name_ka, persistenceScope)) {
       setPhase('active')
       return
     }
@@ -1485,6 +1498,7 @@ export function ExamDriveSession({
     features.mapNav,
     setPendingPinSortOrder,
     remoteRestoreToken,
+    examStartAllowed,
   ])
 
   // Local p2-/p3- ids and Supabase UUIDs share sort_order. Progress is kept by sort_order,
@@ -2930,6 +2944,11 @@ export function ExamDriveSession({
     sessionVoicePosition?: LatLng | null,
     hintChainageMeters?: number | null,
   ) {
+    if (!examStartAllowedRef.current) {
+      setTrialStartBlocked(true)
+      return
+    }
+
     const isFieldTest = FIELD_TEST_SLUGS.has(route.slug)
     const progressRead = isFieldTest ? readRoutePinProgress(route.slug, persistenceScope) : null
     if (progressRead?.status === 'invalid' || progressRead?.status === 'unavailable') {
@@ -3097,6 +3116,11 @@ export function ExamDriveSession({
     startAtSortOrder?: number,
     startOptions?: PreviewDemoStartOptions,
   ) {
+    if (!examStartAllowedRef.current) {
+      setTrialStartBlocked(true)
+      return
+    }
+    setTrialStartBlocked(false)
     // Must run synchronously inside the click, before any await (GPS prompt would lose the gesture).
     audioEngine.unlock()
     if (gpsStarting) return
@@ -3128,6 +3152,10 @@ export function ExamDriveSession({
         const detail = error instanceof Error ? error.message : 'უცნობი შეცდომა'
         console.error('Could not bind the resumed exam to its server session:', error)
         setRemotePersistenceError(`გამოცდის სერვერულ სესიასთან მიბმა ვერ მოხერხდა: ${detail}`)
+        return
+      }
+      if (!examStartAllowedRef.current) {
+        setTrialStartBlocked(true)
         return
       }
       console.log('🔄 Resuming active session - not calling startSession()')
@@ -4451,16 +4479,35 @@ export function ExamDriveSession({
                 className="nav-start-btn"
                 onClick={() => void handleStartSession()}
                 disabled={
-                  gpsStarting ||
-                  remoteSessionLoading ||
-                  remoteSessionCreating ||
-                  Boolean(remotePersistenceError) ||
-                  previewProgress.status !== 'resume' ||
-                  Boolean(resumeError)
+                  examStartAllowed &&
+                  (gpsStarting ||
+                    remoteSessionLoading ||
+                    remoteSessionCreating ||
+                    Boolean(remotePersistenceError) ||
+                    previewProgress.status !== 'resume' ||
+                    Boolean(resumeError))
                 }
               >
-                {gpsStarting ? 'GPS იტვირთება...' : savedState ? '▶ გაგრძელება' : '▶ გამოცდის დაწყება'}
+                {examStartAllowed && gpsStarting
+                  ? 'GPS იტვირთება...'
+                  : savedState
+                    ? '▶ გაგრძელება'
+                    : '▶ გამოცდის დაწყება'}
               </button>
+            )}
+            {trialStartBlocked && (
+              <>
+                <p className="session-hint" role="alert" data-testid="trial-start-blocked">
+                  გამოცდის დასაწყებად საჭიროა Premium-ის შეძენა
+                </p>
+                <button
+                  type="button"
+                  className="nav-start-btn"
+                  onClick={onUpgradeToPremium}
+                >
+                  Premium-ის შეძენა
+                </button>
+              </>
             )}
             {lastHistory[0] && features.errorPanel && !savedState && (
               <p className="session-hint">

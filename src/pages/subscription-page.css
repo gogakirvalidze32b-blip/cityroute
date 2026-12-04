@@ -123,6 +123,20 @@
 .subscription-trial-button:disabled { opacity: .65; cursor: wait; }
 .subscription-preview-notice { margin: 10px 0 0; padding: 10px 12px; color: #685027; background: #fff7e9; border: 1px solid #f1dfbd; border-radius: 8px; font-size: 11px; line-height: 1.5; }
 
+.subscription-trial-support {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.subscription-trial-support p {
+  margin: 0;
+  color: var(--subscription-muted);
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .subscription-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 15px; color: #9297a0; font-size: 10px; white-space: nowrap; }
 .subscription-divider::before, .subscription-divider::after { content: ''; height: 1px; flex: 1; background: #eceef2; }
 .subscription-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 13px; }

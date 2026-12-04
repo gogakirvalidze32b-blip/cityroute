@@ -31,6 +31,10 @@ export type Database = {
         Row: {
           id: string
           full_name: string | null
+          first_name: string | null
+          last_name: string | null
+          phone: string | null
+          city: string | null
           trial_started_at: string
           subscription_status: 'trial' | 'active' | 'expired' | 'cancelled'
           subscription_expires_at: string | null
@@ -186,6 +190,19 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      trial_access_termination_audit: {
+        Row: {
+          id: number
+          profile_id: string
+          action: 'terminated' | 'restored'
+          performed_by: string
+          reason: string
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
@@ -198,6 +215,10 @@ export type Database = {
           new_expires_at: string
           days: number
         }
+      }
+      admin_terminate_trial_access: {
+        Args: { p_email: string; p_reason: string }
+        Returns: Json
       }
       admin_list_premium_users: {
         Args: { p_search?: string | null; p_limit?: number | null }
@@ -399,23 +420,39 @@ export type PinRow = Database['public']['Tables']['pins']['Row']
 
 export type RouteWithPins = RouteRow & { pins: PinRow[] }
 
-export function isAccessActive(profile: Profile | null): boolean {
+export function isAccessActive(
+  profile: Profile | null,
+  trialExpiresAt?: string | null,
+): boolean {
   if (!profile) return false
-  const expiresAt = profile.subscription_expires_at
   if (profile.subscription_status === 'active') {
+    const expiresAt = profile.subscription_expires_at
     return expiresAt === null || new Date(expiresAt).getTime() > Date.now()
   }
   if (profile.subscription_status === 'trial') {
+    const expiresAt = trialExpiresAt === undefined
+      ? profile.subscription_expires_at
+      : trialExpiresAt
     return expiresAt !== null && new Date(expiresAt).getTime() > Date.now()
+  }
+  if (
+    (profile.subscription_status === 'expired' || profile.subscription_status === 'cancelled') &&
+    trialExpiresAt !== undefined &&
+    trialExpiresAt !== null
+  ) {
+    return new Date(trialExpiresAt).getTime() > Date.now()
   }
   return false
 }
 
-export function accessLabel(profile: Profile | null): string {
+export function accessLabel(profile: Profile | null, trialExpiresAt?: string | null): string {
   if (!profile) return ''
   if (profile.subscription_status === 'trial') {
-    if (profile.subscription_expires_at === null) return 'საცდელი პერიოდი დასრულებულია'
-    const ms = new Date(profile.subscription_expires_at).getTime() - Date.now()
+    const expiresAt = trialExpiresAt === undefined
+      ? profile.subscription_expires_at
+      : trialExpiresAt
+    if (expiresAt === null) return 'საცდელი პერიოდი დასრულებულია'
+    const ms = new Date(expiresAt).getTime() - Date.now()
     if (ms <= 0) return 'საცდელი პერიოდი დასრულებულია'
     const h = Math.floor(ms / 3600000)
     const m = Math.floor((ms % 3600000) / 60000)

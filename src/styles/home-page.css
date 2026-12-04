@@ -59,6 +59,198 @@
 .home-page .home-signout { transition: border-color 0.2s ease, background 0.2s ease; }
 .home-page .home-signout:hover { border-color: rgba(0, 214, 192, 0.45); }
 
+.home-page .home-header {
+  position: relative;
+  z-index: 20;
+}
+
+.home-menu {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  z-index: 1;
+  transform: translateY(-50%);
+}
+
+.home-page .home-header--demo {
+  box-sizing: border-box;
+  width: min(100%, 42rem);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin: 0 auto;
+}
+
+.home-page .home-header--demo > .app-brand {
+  flex: 0 0 auto;
+}
+
+.home-page .home-header--demo > .tag {
+  min-width: 0;
+  margin: 0 auto 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-page .home-header--demo > .home-menu {
+  position: relative;
+  top: auto;
+  right: auto;
+  flex: 0 0 auto;
+  transform: none;
+}
+
+.home-page .home-header--preview {
+  box-sizing: border-box;
+  width: min(100%, 42rem);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin: 0 auto;
+}
+
+.home-page .home-header--preview > .app-brand {
+  flex: 0 0 auto;
+}
+
+.home-page .home-header--preview > .home-preview-demo-link {
+  min-width: 0;
+  margin: 0 auto 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-page .home-header--preview > .home-menu {
+  position: absolute;
+  top: calc(50% - 22px);
+  right: 0;
+  flex: 0 0 auto;
+  transform: none;
+}
+
+.home-page--preview .route-card__icon {
+  display: none;
+}
+
+.home-menu__toggle {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid rgba(45, 224, 192, 0.36);
+  border-radius: 12px;
+  color: #c9fff5;
+  background: rgba(8, 31, 47, 0.94);
+  cursor: pointer;
+}
+
+.home-menu__toggle:hover,
+.home-menu__toggle[aria-expanded='true'] {
+  border-color: #2de0c0;
+  background: rgba(0, 151, 137, 0.22);
+}
+
+.home-menu__toggle--labeled {
+  display: flex;
+  width: auto;
+  min-width: 6rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0 0.8rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.home-menu__toggle:focus-visible,
+.home-menu__item:focus-visible {
+  outline: 2px solid #eaf6fb;
+  outline-offset: 2px;
+}
+
+.home-menu__toggle svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.home-menu__panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1100;
+  display: grid;
+  width: min(22rem, calc(100vw - 1.5rem));
+  max-height: min(80dvh, 46rem);
+  box-sizing: border-box;
+  gap: 0.3rem;
+  padding: 0.55rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(115, 170, 192, 0.35);
+  border-radius: 15px;
+  background: rgba(5, 23, 37, 0.98);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(0, 214, 192, 0.08);
+  backdrop-filter: blur(14px);
+}
+
+.home-menu__offline-content {
+  min-width: 0;
+  padding: 0.15rem 0 0.35rem;
+}
+
+.home-menu__offline-content .offline-materials {
+  margin: 0;
+}
+
+.home-menu__offline-content .offline-materials__grid,
+.home-menu__offline-content .offline-routes__list {
+  grid-template-columns: 1fr;
+}
+
+.home-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 46px;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #e3f2f3;
+  background: transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.home-menu__item:hover {
+  border-color: rgba(45, 224, 192, 0.2);
+  color: #dffff9;
+  background: rgba(0, 151, 137, 0.17);
+}
+
+.home-menu__notice {
+  margin: 0.25rem 0 0;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid rgba(115, 170, 192, 0.25);
+  border-radius: 9px;
+  color: #b9d1d8;
+  background: rgba(19, 51, 66, 0.7);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-page .route-card,
   .home-page .route-card__icon,
@@ -66,4 +258,5 @@
   .home-page .route-card:hover,
   .home-page .route-card:hover .route-card__icon,
   .home-page .route-card:hover .chevron { transform: none; }
+  .home-menu__item { transition: none; }
 }

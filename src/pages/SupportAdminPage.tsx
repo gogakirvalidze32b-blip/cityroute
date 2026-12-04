@@ -6,6 +6,7 @@ import { ChatThread } from '@/components/support/ChatThread'
 import { Composer } from '@/components/support/Composer'
 import { DrivingSchoolsAdminPanel } from '@/components/admin/DrivingSchoolsAdminPanel'
 import { PremiumAdminPanel } from '@/components/admin/PremiumAdminPanel'
+import { TrialAdminPanel } from '@/components/admin/TrialAdminPanel'
 import { useAuth } from '@/context/AuthContext'
 import {
   adminListDeviceSessions,
@@ -112,7 +113,7 @@ export function SupportAdminPage() {
       </div>
     )
   }
-  return <AdminSections showSignOut={isAdminOnlyAccount(user)} />
+  return <AdminSections />
 }
 
 // Sign-out for the admin-only account, which never reaches the instructor home
@@ -125,7 +126,8 @@ function AdminSignOutButton() {
     <>
       <button
         type="button"
-        className="support-button sa-signout"
+        className="logout-button sa-signout"
+        aria-label="გამოსვლა"
         onClick={() => {
           setError(null)
           void signOut()
@@ -133,23 +135,28 @@ function AdminSignOutButton() {
             .catch(() => setError('ანგარიშიდან გასვლა ვერ მოხერხდა. სცადე თავიდან.'))
         }}
       >
-        ანგარიშიდან გასვლა
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 17l5-5-5-5M15 12H3" />
+          <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
+        </svg>
+        გამოსვლა
       </button>
       {error && <span className="sc-inline-error" role="alert">{error}</span>}
     </>
   )
 }
 
-type AdminSection = 'chat' | 'schools' | 'premium'
+type AdminSection = 'chat' | 'schools' | 'premium' | 'trial'
 
 function sectionFromParam(value: string | null): AdminSection {
-  return value === 'schools' || value === 'premium' ? value : 'chat'
+  return value === 'schools' || value === 'premium' || value === 'trial' ? value : 'chat'
 }
 
 // Tabs inside the same /support-admin page. ?tab=schools selects Driving
-// Schools, ?tab=premium the Premium extension; no tab param = Support Chat
+// Schools, ?tab=premium the Premium extension, and ?tab=trial Trial access;
+// no tab param = Support Chat
 // (unchanged). Other params such as the conversation ?c= are kept when switching tabs.
-function AdminSections({ showSignOut }: { showSignOut: boolean }) {
+function AdminSections() {
   const [params, setParams] = useSearchParams()
   const section = sectionFromParam(params.get('tab'))
 
@@ -162,21 +169,34 @@ function AdminSections({ showSignOut }: { showSignOut: boolean }) {
   }
 
   return (
-    <>
-      <nav className="sa-sections" role="tablist" aria-label="ადმინისტრირების სექციები">
-        <button type="button" role="tab" aria-selected={section === 'chat'} className={section === 'chat' ? 'is-active' : ''} onClick={() => selectSection('chat')}>
-          მხარდაჭერის ჩატი
-        </button>
-        <button type="button" role="tab" aria-selected={section === 'schools'} className={section === 'schools' ? 'is-active' : ''} onClick={() => selectSection('schools')}>
-          ავტოსკოლები
-        </button>
-        <button type="button" role="tab" aria-selected={section === 'premium'} className={section === 'premium' ? 'is-active' : ''} onClick={() => selectSection('premium')}>
-          Premium
-        </button>
-        {showSignOut && <AdminSignOutButton />}
-      </nav>
-      {section === 'schools' ? <DrivingSchoolsAdminPanel /> : section === 'premium' ? <PremiumAdminPanel /> : <AdminWorkspace />}
-    </>
+    <div className={`sa-admin-shell sa-admin-shell--${section}`}>
+      <header className="sa-admin-toolbar">
+        <nav className="sa-sections" role="tablist" aria-label="ადმინისტრირების სექციები">
+          <button type="button" role="tab" aria-selected={section === 'chat'} className={section === 'chat' ? 'is-active' : ''} onClick={() => selectSection('chat')}>
+            მხარდაჭერის ჩატი
+          </button>
+          <button type="button" role="tab" aria-selected={section === 'schools'} className={section === 'schools' ? 'is-active' : ''} onClick={() => selectSection('schools')}>
+            ავტოსკოლები
+          </button>
+          <button type="button" role="tab" aria-selected={section === 'premium'} className={section === 'premium' ? 'is-active' : ''} onClick={() => selectSection('premium')}>
+            Premium
+          </button>
+          <button type="button" role="tab" aria-selected={section === 'trial'} className={section === 'trial' ? 'is-active' : ''} onClick={() => selectSection('trial')}>
+            Trial წვდომა
+          </button>
+        </nav>
+        <AdminSignOutButton />
+      </header>
+      <main className={`sa-admin-content sa-admin-content--${section}`}>
+        {section === 'schools'
+          ? <DrivingSchoolsAdminPanel />
+          : section === 'premium'
+            ? <PremiumAdminPanel />
+            : section === 'trial'
+              ? <TrialAdminPanel />
+              : <AdminWorkspace />}
+      </main>
+    </div>
   )
 }
 

@@ -49,7 +49,13 @@ export function DemoPreviewPage() {
         <footer className="home-footer">
           <p className="home-trial">⏱️ საცდელი: 11 საათი 15 წუთი · პრემიუმ · 119 ₾/თვე</p>
           <p className="muted home-meta">პრემიუმ · თელავი</p>
-          <button type="button" className="home-signout">გასვლა</button>
+          <button type="button" className="logout-button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M10 17l5-5-5-5M15 12H3" />
+              <path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" />
+            </svg>
+            გასვლა
+          </button>
         </footer>
 
         <div style={{ position: 'fixed', bottom: '20px', right: '20px', display: 'flex', gap: '10px', zIndex: 1000 }}>

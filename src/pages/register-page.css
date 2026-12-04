@@ -1,0 +1,319 @@
+.register-page .register-card {
+  width: min(100%, 520px);
+  max-width: 520px;
+  flex: 0 0 auto;
+}
+
+.register-page {
+  scroll-behavior: smooth;
+  scrollbar-color: #2de0c0 rgba(5, 23, 37, 0.72);
+  scrollbar-width: thin;
+}
+
+.register-page::-webkit-scrollbar {
+  width: 7px;
+}
+
+.register-page::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(5, 23, 37, 0.96), rgba(8, 31, 47, 0.82));
+}
+
+.register-page::-webkit-scrollbar-thumb {
+  border: 2px solid rgba(5, 23, 37, 0.8);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(45, 224, 192, 0.82), rgba(0, 151, 137, 0.78));
+}
+
+.register-page::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #55f2d5, #00a997);
+}
+
+.register-form {
+  text-align: left;
+}
+
+.register-form > label,
+.register-password-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.register-form input,
+.register-form select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid rgba(115, 170, 192, 0.4);
+  border-radius: 10px;
+  color: #e8f4f2;
+  background: rgba(3, 21, 34, 0.78);
+  font: inherit;
+}
+
+.register-form input:focus-visible,
+.register-form select:focus-visible {
+  border-color: var(--cr-turquoise);
+  outline: 2px solid rgba(0, 214, 192, 0.22);
+  outline-offset: 1px;
+}
+
+.register-password-control {
+  position: relative;
+  display: block;
+}
+
+.register-password-control input {
+  padding-right: 5.5rem !important;
+}
+
+.register-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.45rem;
+  min-height: 34px;
+  padding: 0.35rem 0.55rem;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 7px;
+  color: #a9e8df;
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.register-password-toggle:hover {
+  background: rgba(45, 224, 192, 0.1);
+}
+
+.register-password-toggle:focus-visible,
+.register-method:focus-visible,
+.register-otp-inputs input:focus-visible {
+  outline: 2px solid #2de0c0;
+  outline-offset: 2px;
+}
+
+.register-field-hint {
+  color: #9ab0bb;
+  font-size: 0.78rem;
+  font-weight: 450;
+}
+
+.register-field-hint.is-valid {
+  color: #66e2bc;
+}
+
+.register-field-hint.is-invalid {
+  color: #ff9a9f;
+}
+
+.register-info,
+.register-demo-notice {
+  margin: 0.7rem 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(98, 182, 198, 0.3);
+  border-radius: 9px;
+  color: #c3d9df;
+  background: rgba(22, 57, 72, 0.55);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.register-stage {
+  display: grid;
+  gap: 1rem;
+}
+
+.register-stage h1 {
+  margin-bottom: 0;
+}
+
+.register-stage > .muted {
+  margin: 0;
+}
+
+.register-step {
+  margin: 0;
+  color: #72ddcd;
+  font-size: 0.78rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.register-method-options {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.register-method {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  min-height: 76px;
+  padding: 0.85rem;
+  border: 1px solid rgba(115, 170, 192, 0.35);
+  border-radius: 12px;
+  color: #e8f4f2;
+  background: rgba(3, 21, 34, 0.65);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.register-method:hover {
+  border-color: rgba(45, 224, 192, 0.65);
+  transform: translateY(-1px);
+}
+
+.register-method.is-selected {
+  border-color: #2de0c0;
+  background: rgba(0, 151, 137, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(45, 224, 192, 0.15);
+}
+
+.register-method.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.register-method.is-disabled:hover {
+  border-color: rgba(115, 170, 192, 0.35);
+  transform: none;
+}
+
+.register-method-icon {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(45, 224, 192, 0.1);
+  font-size: 1.2rem;
+}
+
+.register-method strong,
+.register-method small {
+  display: block;
+}
+
+.register-method strong {
+  margin-bottom: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.register-method small {
+  color: #9db5bf;
+  font-size: 0.79rem;
+}
+
+.register-back {
+  min-height: 42px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.register-otp-form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.register-otp-inputs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(0.35rem, 2vw, 0.65rem);
+}
+
+.register-otp-inputs input {
+  width: 100%;
+  min-width: 0;
+  height: clamp(48px, 13vw, 60px);
+  padding: 0.25rem;
+  border: 1px solid rgba(115, 170, 192, 0.45);
+  border-radius: 10px;
+  color: #f3fffd;
+  background: rgba(3, 21, 34, 0.78);
+  font-size: clamp(1.25rem, 5vw, 1.65rem);
+  font-weight: 750;
+  text-align: center;
+}
+
+.register-otp-inputs input:focus {
+  border-color: #2de0c0;
+}
+
+.register-target {
+  display: inline-block;
+  overflow-wrap: anywhere;
+  color: #eafbf8;
+}
+
+.register-countdown {
+  margin: 0;
+  color: #b6cfd0;
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.register-resend {
+  min-height: 40px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.register-resend:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.register-complete {
+  justify-items: center;
+  text-align: center;
+}
+
+.register-home-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.register-complete-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border: 1px solid rgba(45, 224, 192, 0.45);
+  border-radius: 50%;
+  color: #7ef0d3;
+  background: rgba(45, 224, 192, 0.12);
+  font-size: 1.8rem;
+  font-weight: 800;
+}
+
+.register-success {
+  margin: 0;
+  padding: 0.9rem;
+  border: 1px solid rgba(45, 224, 192, 0.3);
+  border-radius: 10px;
+  color: #c8f2e9;
+  background: rgba(0, 151, 137, 0.12);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 480px) {
+  .register-page .register-card {
+    padding: 1.1rem;
+  }
+
+  .register-method {
+    padding: 0.7rem;
+  }
+}

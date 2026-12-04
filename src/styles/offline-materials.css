@@ -42,9 +42,9 @@
 .offline-materials__body { display: grid; gap: 10px; margin-top: 12px; }
 
 /* While open, the one-screen routes menu may scroll so nothing is clipped. */
-.page.home-page:has(.offline-materials[open]) { overflow-y: auto; }
-.page.home-page:has(.offline-materials[open]) .route-list { flex: 0 0 auto; overflow: visible; }
-.page.home-page:has(.offline-materials[open]) .route-card { flex: 0 0 auto; }
+.page.home-page:has(> .offline-materials[open]) { overflow-y: auto; }
+.page.home-page:has(> .offline-materials[open]) .route-list { flex: 0 0 auto; overflow: visible; }
+.page.home-page:has(> .offline-materials[open]) .route-card { flex: 0 0 auto; }
 
 .offline-materials__stack { display: grid; gap: 10px; grid-template-columns: 1fr; }
 .offline-materials__grid { display: grid; gap: 10px; grid-template-columns: 1fr; }

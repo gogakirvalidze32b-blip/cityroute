@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { AppBrand } from '@/components/AppBrand'
+import { HomeMenu } from '@/components/HomeMenu'
 import { PreviewDemoConnectionStatusBanner } from '@/components/PreviewDemoConnectionStatusBanner'
 import { TermsFooterLink } from '@/components/TermsFooterLink'
 import { OfflineMaterialsSection } from '@/components/OfflineMaterialsSection'
 import '@/styles/home-page.css'
 import { getOfflineMapSource } from '@/lib/offline-map-config'
 import { LoginView } from '@/pages/LoginPage'
+import { RegisterPage } from '@/pages/RegisterPage'
+import '@/pages/profile-page.css'
 import { ExamDriveSession } from '@/components/ExamDriveSession'
 import { selectableRoutes } from '@/data/selectable-routes'
 import { TELAVI_ROUTES_FALLBACK } from '@/data/telavi-routes'
@@ -32,9 +35,20 @@ function PreviewDemoHomePage() {
 
   return (
     <div className="page home-page">
-      <header className="home-header">
+      <header className="home-header home-header--demo">
         <AppBrand />
         <p className="tag" role="status">DEMO · ადგილობრივი მონაცემები · სინთეზური მომხმარებელი</p>
+        <HomeMenu
+          demo
+          label="მენიუ"
+          offlineContent={
+            <OfflineMaterialsSection
+              routes={routes}
+              openOnMount
+              showInstallButtonWhenUnavailable
+            />
+          }
+        />
       </header>
 
       <div className="route-list" data-testid="demo-route-list">
@@ -63,9 +77,6 @@ function PreviewDemoHomePage() {
         ))}
       </div>
 
-      {/* Same offline materials section as the real routes page. */}
-      <OfflineMaterialsSection routes={routes} />
-
       <footer className="home-footer">
         <p className="muted home-meta">Demo progress is stored only in this browser.</p>
         <Link to="/preview-demo/login" className="tag" data-testid="demo-login-preview-link">
@@ -91,6 +102,40 @@ function PreviewDemoLoginPage() {
         ← DEMO მარშრუტები
       </Link>
     </>
+  )
+}
+
+function PreviewDemoRegistrationPage() {
+  return (
+    <>
+      <RegisterPage demo />
+      <Link to="/preview-demo" className="tag demo-login-back" data-testid="demo-register-back">
+        ← DEMO მარშრუტები
+      </Link>
+    </>
+  )
+}
+
+function PreviewDemoProfilePage() {
+  return (
+    <main className="page profile-page" data-testid="demo-profile-page">
+      <div className="profile-page__top">
+        <Link className="profile-page__back" to="/preview-demo">
+          ← DEMO მარშრუტები
+        </Link>
+      </div>
+      <section className="profile-card" aria-labelledby="demo-profile-title">
+        <p className="profile-card__eyebrow">DEMO · ადგილობრივი მონაცემები</p>
+        <h1 id="demo-profile-title">ჩემი პროფილი</h1>
+        <section className="profile-section" aria-labelledby="demo-profile-info-title">
+          <h2 id="demo-profile-info-title">ანგარიშის ინფორმაცია</h2>
+          <p>DEMO რეჟიმში რეალური ანგარიშის მონაცემები არ იტვირთება.</p>
+        </section>
+        <p className="home-menu__notice" role="status">
+          ეს მხოლოდ ვიზუალური გადახედვაა. პროფილის მონაცემები, პაროლის შეცვლა და გამოწერა არ იცვლება.
+        </p>
+      </section>
+    </main>
   )
 }
 
@@ -179,6 +224,8 @@ export function PreviewDemoRoutes() {
         <Route path="/preview-demo" element={<PreviewDemoHomePage />} />
         <Route path="/preview-demo/route/:slug" element={<PreviewDemoRoutePage />} />
         <Route path="/preview-demo/login" element={<PreviewDemoLoginPage />} />
+        <Route path="/preview-demo/register" element={<PreviewDemoRegistrationPage />} />
+        <Route path="/preview-demo/profile" element={<PreviewDemoProfilePage />} />
         <Route path="*" element={<Navigate to="/preview-demo" replace />} />
       </Routes>
     </>

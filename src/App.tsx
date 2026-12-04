@@ -6,6 +6,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AdminOnlyAccountRedirect } from '@/components/AdminOnlyAccountRedirect'
 import { ConnectionStatusBanner } from '@/components/ConnectionStatusBanner'
 import { HomePage } from '@/pages/HomePage'
+import { ProfilePage } from '@/pages/ProfilePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
@@ -52,6 +53,7 @@ function ProductionRoutes() {
       <Route path="/support-admin" element={<SupportAdminPage />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/choose-plan" element={<PlanSelectionPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
         <Route path="/driving-school" element={<DrivingSchoolRegistrationPage />} />
         <Route element={<PlanGate />}>
           <Route path="/" element={<HomePage />} />

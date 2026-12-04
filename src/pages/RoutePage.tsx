@@ -48,7 +48,10 @@ function CarFullscreenButton({ floating = false }: { floating?: boolean }) {
 export function RoutePage() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
-  const { hasAccess, deviceBlocked, user } = useAuth()
+  const { hasAccess, deviceBlocked, user, profile, adminTrialAccess } = useAuth()
+  const examStartAllowed = Boolean(
+    profile && (profile.subscription_status !== 'trial' || adminTrialAccess),
+  )
   const { routes } = useRoutes()
   const [tabId, setTabId] = useState<string | null>(null)
   const [tabIdentityError, setTabIdentityError] = useState<string | null>(null)
@@ -94,17 +97,24 @@ export function RoutePage() {
   }, [legacyPersistenceScope, persistenceScope, tabId])
 
   const resumeDriving = Boolean(
-    slug && hasSavedExamForSlug(slug, routeName, persistenceScope) && navPhase !== 'summary',
+    examStartAllowed &&
+      slug &&
+      hasSavedExamForSlug(slug, routeName, persistenceScope) &&
+      navPhase !== 'summary',
   )
   // Keep the route/map shell mounted through Summary (no involuntary leave of the map context).
   const driving = navPhase === 'active' || navPhase === 'summary' || resumeDriving
 
   useEffect(() => {
     if (!slug || navPhase === 'summary') return
-    if (hasSavedExamForSlug(slug, routeName, persistenceScope) && navPhase !== 'active') {
+    if (
+      examStartAllowed &&
+      hasSavedExamForSlug(slug, routeName, persistenceScope) &&
+      navPhase !== 'active'
+    ) {
       setNavPhase('active')
     }
-  }, [slug, routeName, navPhase, persistenceScope])
+  }, [slug, routeName, navPhase, persistenceScope, examStartAllowed])
 
   // Do not auto-bounce to Routes (/) while an exam is active/summary.
   // hasAccess flickers false during deviceBinding / session revalidation; resumeDriving
@@ -164,6 +174,8 @@ export function RoutePage() {
         persistenceScope={persistenceScope}
         onPhaseChange={setNavPhase}
         onReturnToMenu={() => navigate('/', { replace: true })}
+        examStartAllowed={examStartAllowed}
+        onUpgradeToPremium={() => navigate('/choose-plan?earlyPayment=1')}
       />
     </div>
   )

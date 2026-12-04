@@ -106,11 +106,24 @@ describe('OfflineInstallCard (Offline Materials)', () => {
     expect(within(card).queryByRole('button')).toBeNull()
   })
 
-  it('Windows desktop: no install card', () => {
+  it('Windows desktop: no install card unless explicitly shown by the Preview menu', () => {
     setDevice(UA.windows, 0)
     render(<OfflineInstallCard />)
     fireInstallPrompt()
     expect(screen.queryByTestId('offline-install')).toBeNull()
+  })
+
+  it('keeps the existing Android install action visible while offline', () => {
+    setDevice(UA.android)
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    render(<OfflineInstallCard />)
+    expect(screen.getByRole('button', { name: /აპის ინსტალაცია \(Android\)/ })).toBeEnabled()
+  })
+
+  it('shows an install control in the Preview Offline section when the desktop prompt is unavailable', () => {
+    setDevice(UA.windows, 0)
+    render(<OfflineMaterialsSection showInstallButtonWhenUnavailable />)
+    expect(screen.getByRole('button', { name: 'Install' })).toBeEnabled()
   })
 
   it('sits at the top of the Offline Materials section', () => {
