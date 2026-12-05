@@ -5,7 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node route-protection/route-guard.mjs check",
     "build": "vite build",
+    "routes:check": "node route-protection/route-guard.mjs check",
+    "routes:status": "node route-protection/route-guard.mjs status",
+    "routes:approve": "node route-protection/route-guard.mjs approve",
+    "routes:restore": "node route-protection/route-guard.mjs restore",
+    "routes:hooks": "node route-protection/install-hooks.mjs",
     "preview": "vite preview",
     "test": "vitest",
     "test:ui": "vitest --ui",

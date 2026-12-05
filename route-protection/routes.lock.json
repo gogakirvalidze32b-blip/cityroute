@@ -1,0 +1,779 @@
+{
+  "checkpoint": "CityRoute-Routes-Checkpoint-2026-12-06",
+  "createdAt": "2026-12-05T22:31:57.817Z",
+  "gitCommit": "912eb8df7ac10d018003258169d243c0c39ce8d5",
+  "note": "Four exam routes as deployed to cityroute.ge on 2026-12-06 (deployment cityroute-pmbk97yya, commit 912eb8d).",
+  "files": [
+    {
+      "file": "src/data/route-geometry/route-1.geometry.json",
+      "routes": [
+        1
+      ],
+      "kind": "geometry",
+      "sha256": "82a2bbf22bc86e68f20d56169f1cc5cbdd3c41c88f14fdda7991c99f5ea87af3",
+      "bytes": 12626
+    },
+    {
+      "file": "src/data/route-geometry/route-2.geometry.json",
+      "routes": [
+        2
+      ],
+      "kind": "geometry",
+      "sha256": "b152db6f5181aee0f7601b00fbf9908bb471420c66b377563efc687b6a0c2ad5",
+      "bytes": 11753
+    },
+    {
+      "file": "src/data/route-geometry/route-3.geometry.json",
+      "routes": [
+        3
+      ],
+      "kind": "geometry",
+      "sha256": "d8693df9e1bfb03d721b896c9575d9eb20960b090c435bd8d7fabe7e68390c86",
+      "bytes": 21934
+    },
+    {
+      "file": "src/data/route-geometry/route-4.geometry.json",
+      "routes": [
+        4
+      ],
+      "kind": "geometry",
+      "sha256": "c60c5643a771ddbe219de4d26092f63b17ce40db9a0f3b8d678c16d6bd75e3a6",
+      "bytes": 12920
+    },
+    {
+      "file": "src/data/route-1-road.json",
+      "routes": [
+        1
+      ],
+      "kind": "road line",
+      "sha256": "60f0fb970a2b477ebc3ffff494911ef1afe5532be1956d249dff95f46aee1871",
+      "bytes": 10240
+    },
+    {
+      "file": "src/data/route-2-road.json",
+      "routes": [
+        2
+      ],
+      "kind": "road line",
+      "sha256": "724b091c627786611c1441e344d100b08ad693fc577bb3721e6fa827078e0b69",
+      "bytes": 9532
+    },
+    {
+      "file": "src/data/route-3-road.json",
+      "routes": [
+        3
+      ],
+      "kind": "road line",
+      "sha256": "8167f5ed312a992700a7b2615a4bc3b142101497d0aa550e41c701bee46c307c",
+      "bytes": 18443
+    },
+    {
+      "file": "src/data/route-4-road.json",
+      "routes": [
+        4
+      ],
+      "kind": "road line",
+      "sha256": "6d837c2b0d7fd3373be835632634075137835c3ac391f52f3215f58ed00bc2a0",
+      "bytes": 5147
+    },
+    {
+      "file": "src/data/route-1-official.json",
+      "routes": [
+        1
+      ],
+      "kind": "official line",
+      "sha256": "fb0bbc0161528af27f3bd908442cf990d6796ebc2101113b4df1289c3a73eb52",
+      "bytes": 13792
+    },
+    {
+      "file": "src/data/route-2-official.json",
+      "routes": [
+        2
+      ],
+      "kind": "official line",
+      "sha256": "87a2965b3ce7ef53cfb083d5c29fe5e19d020d68039eb6e237ac160112118b01",
+      "bytes": 3287
+    },
+    {
+      "file": "src/data/route-1-osrm.json",
+      "routes": [
+        1
+      ],
+      "kind": "road line",
+      "sha256": "6fa4866ebefe7a6d3419091d061e54d67bfdc8cda370ea6aeece187edcb98ca0",
+      "bytes": 2118
+    },
+    {
+      "file": "src/data/route-2-osrm.json",
+      "routes": [
+        2
+      ],
+      "kind": "road line",
+      "sha256": "beae5a57e6778a1729cb8311e3d00075a3f5992c19d4c4ee0420f773e278e907",
+      "bytes": 1173
+    },
+    {
+      "file": "src/data/route-1-voice.ts",
+      "routes": [
+        1
+      ],
+      "kind": "PIN voice",
+      "sha256": "4b6861632e2daf1ffe27f61e32c02c3e4ea48fb94c2e54fbbb270ce57465af3c",
+      "bytes": 5617
+    },
+    {
+      "file": "src/data/pin-chainage.json",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN kilometres",
+      "sections": "route-key",
+      "sha256": "278943b12898b93eb45e7700797bdc34bd112d51e816d6f0957464833a3c9e59",
+      "bytes": 24606,
+      "sectionSha256": {
+        "1": "346ef2262aa6925d0ca589f421080a966d37957d5fd941bb810c6469aa547920",
+        "2": "c67cd6c866f5c3ccbab0cd981fe4b692b33b312604c0b5ea8dcac298560f2536",
+        "3": "effefd116ccaa210131c2c49e1427bcdd242465fc655253e1136d3a624402748",
+        "4": "9705ffd3b47deb63f9597eb4c9de34512f2444951f86844353c70edb213381a2"
+      }
+    },
+    {
+      "file": "src/data/audio-audit-pins.fixture.json",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN coordinates/texts",
+      "sections": "route-field",
+      "sha256": "76830d58e29b9d6729e0acbc2cc36e058e5fb1d201752ec09a45b9108ce52d7b",
+      "bytes": 26877,
+      "sectionSha256": {
+        "1": "6043b134366c723a3fd8c3dbeff14266b72bdd2d75b7b56f55cba5fb0744aaa0",
+        "2": "db03b735e7717c50f0cc07bb05f0121fe880d9c686c4dca7a4c274c1c01c373a",
+        "3": "7ec86d1458f9fb53ffbef6de5eaf7dbf3ca2bb913956ef529f43c130dbdc19cf",
+        "4": "db3aed1e4422329cfdae0e9c8289103577aec86dbdab32b7d7bd46bfc1de74d1"
+      }
+    },
+    {
+      "file": "src/data/telavi-routes.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "routes + PINs",
+      "sha256": "a0af3670b9e898f23f25d56fe57e2e5ed12e4e8b713607817afb9988f5e0139c",
+      "bytes": 7207
+    },
+    {
+      "file": "src/data/telavi-landmarks.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "routes + PINs",
+      "sha256": "de1f7f44d0c487302073a6cc935ee39dec9b4f722c9f9fa1c948015a4a1230cb",
+      "bytes": 3457
+    },
+    {
+      "file": "src/data/route-polylines.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "route lines",
+      "sha256": "ceeae010bcfc8b733a8b5e9c6175333de2cbaad88a5351eee344f669f893ed93",
+      "bytes": 6027
+    },
+    {
+      "file": "src/data/route-geometry.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "geometry loader",
+      "sha256": "68c8e20df4ed4621e03e9eee8ca67c511398d7035e7ba9e32417763ddffcacc3",
+      "bytes": 2159
+    },
+    {
+      "file": "src/data/pin-chainage.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN kilometres",
+      "sha256": "a451bcf45594ef3e9a72959942ff4a15c6097a04d5f3ada60e74841fd0e1f43d",
+      "bytes": 3930
+    },
+    {
+      "file": "src/data/route-finish.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "finish",
+      "sha256": "8ac1d00a7fe89b15e7b609dcdb2e765ed3033a1aa667495368776544c1a9214e",
+      "bytes": 7590
+    },
+    {
+      "file": "src/data/route-audio.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN audio",
+      "sha256": "0bf94e436abaeba6239e25fe3c15a0d466cb64089ad7b59a55d59daeee8e0d20",
+      "bytes": 2130
+    },
+    {
+      "file": "src/data/speed-km-bands.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "speed bands",
+      "sha256": "2cc4e74c7838500e13d19fafd3057795ee3ab7610d97002fcbbe96109f92a17a",
+      "bytes": 3002
+    },
+    {
+      "file": "src/data/speed-limits.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "speed limits",
+      "sha256": "595a7f13d7050f4a8b2a02723884fbd731f53e449697241d93a9c6362678d8bd",
+      "bytes": 9958
+    },
+    {
+      "file": "src/lib/pure-route-geometry.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "geometry / arrow bearing",
+      "sha256": "ca8d471d4e39b120b9f8ed9485fa94584781d865ca600ed2ec6746d3d49e6d70",
+      "bytes": 44336
+    },
+    {
+      "file": "src/lib/arrow-heading.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "arrow",
+      "sha256": "823c89e06defa5d12d196de1e9d7de06f202ce7dd862155290569424297e55a6",
+      "bytes": 20460
+    },
+    {
+      "file": "src/lib/round-route-corners.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "route line",
+      "sha256": "a81e6f809c2412631febade74d631f5a07db413a1e02cd74c86dd60c33fa8d12",
+      "bytes": 12498
+    },
+    {
+      "file": "src/lib/pin-route-line.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "route line",
+      "sha256": "fdfb253009cf247e5516f50570e4f4f3655840bce70ca5fa06a9cf5f2e3f607d",
+      "bytes": 12684
+    },
+    {
+      "file": "src/lib/pin-chainage-trigger.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN trigger",
+      "sha256": "e627a4652f7bf326365822f74e2480acfe3533233a6e81bd92c317045bff88e1",
+      "bytes": 9519
+    },
+    {
+      "file": "src/lib/pin-chainage-geometry.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN kilometres",
+      "sha256": "3ce86c3a9828d5c7d197012357e6e60fd993d4ce3ead8c691e46511a8bf37999",
+      "bytes": 1776
+    },
+    {
+      "file": "src/lib/pin-audio.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN audio",
+      "sha256": "0a93993d500cf3a7165b32a11278ce40d33d948e1e3e742657b21018474d3b68",
+      "bytes": 13523
+    },
+    {
+      "file": "src/lib/gps-gap-bridge.ts",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "GPS",
+      "sha256": "f1dbdcf9985f1bc0df773aebfa5bffdc831b41af0ff285f9bb7860db4afc5223",
+      "bytes": 3003
+    },
+    {
+      "file": "src/lib/route-2-finish-relock.ts",
+      "routes": [
+        2
+      ],
+      "kind": "finish",
+      "sha256": "567a42343cd5789a0c7b0e75067004667522f97bfff665c97a7fbea7ae44596b",
+      "bytes": 1855
+    },
+    {
+      "file": "src/components/ExamDriveSession.tsx",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "GPS / PIN / arrow engine",
+      "sha256": "0ebde105347e73d89bc65fc330d0bc08e88155a8a3955223a47f6a1551692de0",
+      "bytes": 211347
+    },
+    {
+      "file": "public/audio/დაწყება.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "start voice",
+      "binary": true,
+      "sha256": "da60770043518a0c57a772006105f834b1ad9b2f83b7cd3a3267f811239ad625",
+      "bytes": 162332
+    },
+    {
+      "file": "public/audio/ფინიში.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "finish voice",
+      "binary": true,
+      "sha256": "7f778df244fbb2f14fbd6e7b5477a1bbb6a357551cd220926c4d721b3d05a348",
+      "bytes": 141164
+    },
+    {
+      "file": "public/audio/გილოცავთ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "finish voice",
+      "binary": true,
+      "sha256": "5b803a00be4bb038f78f6dd6249c6957b0b5a23b53a6d83056868ea6129ec105",
+      "bytes": 239948
+    },
+    {
+      "file": "public/audio/points/300 მეტრში გთხოვთ მოუხვიოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "a08a774aecfd9817418c68d23d4d3203e34a8880ef0240161eb2d078db189924",
+      "bytes": 275228
+    },
+    {
+      "file": "public/audio/points/300 მეტრში წრიული მოძრაობისას გთხოვთ მოუხვიოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "d1b9c8af7fd254c09e4a677cd8e10f01da5d75cd13f8007e35324d75e385e7cf",
+      "bytes": 402236
+    },
+    {
+      "file": "public/audio/points/300 მეტრში, გთხოვთ მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "af4195d107e384a93e2c8f866a84b62702ca840e5a1f643a355f5d6530a22ff0",
+      "bytes": 310508
+    },
+    {
+      "file": "public/audio/points/300 მეტრში, წრიული მოძრაობისას გთხოვთ მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "da678d4be6d5454b60ca9fc23522f8df355c225013c4808c8d7b23f8e592e9bd",
+      "bytes": 430460
+    },
+    {
+      "file": "public/audio/points/300 მეტრში, წრიული მოძრაობისას, გთხოვთ იმოძრაოთ პირდაპირ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "0ce9734ba1b0a5d1a14a778013b5859e047b38729427b65076ef829753e314d2",
+      "bytes": 388124
+    },
+    {
+      "file": "public/audio/points/500 მეტრში, გთხოვთ მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "7ae9670eab9cf9e07d09636a2464798b352a504090fe4726a27f366fe056c143",
+      "bytes": 317564
+    },
+    {
+      "file": "public/audio/points/500 მეტრში, გთხოვთ მოუხვიოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "0e3f3cf7f693b99dc5d1202b618b61943880b1109bc64c684229e81aec5d31c1",
+      "bytes": 310508
+    },
+    {
+      "file": "public/audio/points/500 მეტრში, წრიული მოძრაობისას გთხოვთ მოუხვიოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "6fd32840480936156c6603845c8481863ecaf14d59ad8fd9c1e07fcb091b214d",
+      "bytes": 423404
+    },
+    {
+      "file": "public/audio/points/500 მეტრში, წრიული მოძრაობისას, გთხოვთ იმოძრაოთ პირდაპირ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "94ddc4477dbf9944933e0dbd4f5cd35c919c1289b1f694bd49436ee24da3af6c",
+      "bytes": 374012
+    },
+    {
+      "file": "public/audio/points/500 მეტრში, წრიული მოძრაობისას, გთხოვთ მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "a7f424adac0ded1ffecc72263b1fa56324e8c5e00727ec61bd3b5a30087a5ae2",
+      "bytes": 437516
+    },
+    {
+      "file": "public/audio/points/გთხოვთ, იმოძრაოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "537669a5b0180b14662de8942cbbbce44256b4650ecd0e82b84111199e25be57",
+      "bytes": 232892
+    },
+    {
+      "file": "public/audio/points/გთხოვთ, იმოძრაოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "e3307cb9892d28353c3ceeb61d574a47b058074185e8930219db54c0c754ffa6",
+      "bytes": 225836
+    },
+    {
+      "file": "public/audio/points/გთხოვთ, იმოძრაოთ პირდაპირ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "2c1852ff97206fbc03c1e357208a87ad885c94030c6886f086d9cccdad8ad479",
+      "bytes": 239948
+    },
+    {
+      "file": "public/audio/points/გთხოვთ, მოუხვიოთ მარცხნივ და შემდეგ მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "34c143183c3a348348741fa83e61890fb34f1c1bceff9b54062035af12db49ca",
+      "bytes": 416348
+    },
+    {
+      "file": "public/audio/points/გთხოვთ, მოუხვიოთ მარცხნივ და შემდეგ მოუხვიოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "37b35c6b18125d49fa1aa986739da2790ecadd6de51aa3d161c3c39d2e11a8fe",
+      "bytes": 409292
+    },
+    {
+      "file": "public/audio/points/გთხოვთ, მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "e85ab04cb412ec3874b4a241bc06c2e3d9cbe7a90e8e958c09b40b9cede371bb",
+      "bytes": 239948
+    },
+    {
+      "file": "public/audio/points/გთხოვთ, მოუხვიოთ მარჯვნივ და შემდეგ მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "84ed8fd768a078393f5c1ec72f327723ab08500afda15a593c171b789c387560",
+      "bytes": 366956
+    },
+    {
+      "file": "public/audio/points/გთხოვთ, მოუხვიოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "d10884cdcdea3a863cda09bfde8946edc43f559dca31f908d4c985c57a175c03",
+      "bytes": 177126
+    },
+    {
+      "file": "public/audio/points/გთხოვთ, შემდეგ მინიშნებამდე იმოძრაოთ პირდაპირ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "fac3507581eb5e8907ab68b41e4516473b10df2603084f9d5c7e8908367d5d9f",
+      "bytes": 381068
+    },
+    {
+      "file": "public/audio/points/მალე, გთხოვთ მოუხვიოთ მარცხნივ და შემდეგ მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "b4e653be80a8b74e40d3e61281258acf13c127deb02485cbba14e0de39e9bb92",
+      "bytes": 437516
+    },
+    {
+      "file": "public/audio/points/მალე, გთხოვთ მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "86b577c40daeee78f13392aaa89b5c56101b4127267f501d993bbdc66af9c9a2",
+      "bytes": 254060
+    },
+    {
+      "file": "public/audio/points/მალე, გთხოვთ მოუხვიოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "686fcd27d87a6a064c5710f2be1fb23dc58da384f69d490ad717c22f7ddc2a84",
+      "bytes": 254060
+    },
+    {
+      "file": "public/audio/points/მალე, წრიული მოძრაობისას გთხოვთ მოუხვიოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "a92715b823bc4a82a4bfdcee86066b48ca1228911d80f0a260888345909b9fb4",
+      "bytes": 366956
+    },
+    {
+      "file": "public/audio/points/მალე, წრიული მოძრაობისას, გთხოვთ იმოძრაოთ პირდაპირ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "f235f441902ed1b3f570a6588ed8aa8545189b275aeb8adedd503f8367611eab",
+      "bytes": 395180
+    },
+    {
+      "file": "public/audio/points/მალე, წრიული მოძრაობისას, გთხოვთ მოუხვიოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "bb67b3ecc17c05518cc2368f9e0380259b8ae415726f71452a50702f6b08a79a",
+      "bytes": 416348
+    },
+    {
+      "file": "public/audio/points/მალე, წრიული მოძრაობისას, გთხოვთ მოუხვიოთ მარჯვნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "24f20405515f7d9b4c6abc32c721f2b1e55da7f1e74eff90280c13e41fa9fa47",
+      "bytes": 395180
+    },
+    {
+      "file": "public/audio/points/წრიული მოძრაობისას, გთხოვთ იმოძრაოთ მარცხნივ.wav",
+      "routes": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "PIN voice file",
+      "binary": true,
+      "sha256": "6006711765079ff12c1f451fba0bca32be110dc12695eb06f30d096b78a41334",
+      "bytes": 352844
+    }
+  ],
+  "approvals": []
+}
