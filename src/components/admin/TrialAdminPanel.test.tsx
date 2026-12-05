@@ -92,8 +92,31 @@ describe('TrialAdminPanel', () => {
     fireEvent.click(within(user).getByRole('button', { name: 'Trial-ის გამორთვა' }))
 
     await waitFor(() => expect(api.set).toHaveBeenCalledWith('nino@example.ge', false, 1))
-    expect(await screen.findByRole('status')).toHaveTextContent('Admin Trial override გაუქმდა')
-    expect(screen.getByRole('status')).toHaveTextContent('ჩვეულებრივი Trial')
+    // The button name and the action match: disabling closes the user's Trial access.
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Trial გამოირთო — მომხმარებლის საცდელი წვდომა დაიხურა.',
+    )
+    expect(screen.getByRole('status')).not.toHaveTextContent('ჩვეულებრივი Trial')
+  })
+
+  it('extends an active Trial by the chosen number of days', async () => {
+    api.search.mockResolvedValue({
+      ...locked,
+      status: 'ACTIVE',
+      expiresAt: '2026-12-04T10:00:00Z',
+    })
+    api.set.mockResolvedValue({ ...locked, status: 'ACTIVE', expiresAt: '2026-12-11T10:00:00Z' })
+    render(<TrialAdminPanel />)
+    fireEvent.change(screen.getByLabelText('მომხმარებლის ელფოსტა'), { target: { value: 'nino@example.ge' } })
+    fireEvent.click(screen.getByRole('button', { name: 'ძებნა' }))
+
+    const user = await screen.findByLabelText('მომხმარებლის Trial წვდომა')
+    fireEvent.change(within(user).getByLabelText('ხანგრძლივობა'), { target: { value: '7' } })
+    fireEvent.click(within(user).getByRole('button', { name: 'Trial-ის გაგრძელება (+7 დღე)' }))
+
+    await waitFor(() => expect(api.set).toHaveBeenCalledWith('nino@example.ge', true, 7))
+    expect(await screen.findByRole('status')).toHaveTextContent('Trial გაგრძელდა 7 დღით.')
+    expect(user).toHaveTextContent(/11 დეკ\. 2026/)
   })
 
   it('requires a reason and explicit confirmation before full Trial termination', async () => {

@@ -1,4 +1,5 @@
--- Run after migration 044_trial_admin_listing_and_trial_fallback.sql.
+-- Runs against the full migration chain (through 047): since 047 a new account gets no
+-- automatic Trial, so the account below is given a legacy (pre-047) 12-hour window explicitly.
 begin;
 
 set local role postgres;
@@ -31,10 +32,17 @@ values (
 )
 on conflict (id) do nothing;
 
+-- Simulate an automatic 12-hour window created before migration 047.
+alter table public.profiles disable trigger profiles_protect_trial_lifecycle;
+update public.profiles
+set subscription_expires_at = pg_catalog.now() + interval '12 hours'
+where id = '00000000-0000-0000-0000-000000044001';
+alter table public.profiles enable trigger profiles_protect_trial_lifecycle;
+
 select is(
   public.profile_has_current_trial_access('00000000-0000-0000-0000-000000044001'::uuid),
   true,
-  'migration 044 preserves standard Trial access when no admin override exists'
+  'a legacy 12-hour window without an admin override keeps running until it ends'
 );
 
 insert into public.trial_access_permissions (

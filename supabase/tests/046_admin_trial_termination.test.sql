@@ -1,4 +1,5 @@
--- Run after migration 046_admin_trial_termination.sql.
+-- Runs against the full migration chain (through 047). Since 047 there is no automatic Trial:
+-- the target holds an active Admin Trial, the other account a legacy (pre-047) 12-hour window.
 begin;
 
 set local role postgres;
@@ -94,10 +95,17 @@ values (
   '00000000-0000-0000-0000-000000046002',
   pg_catalog.now() - interval '1 hour',
   pg_catalog.now() + interval '23 hours',
-  '00000000-0000-0000-0000-000000046002',
-  pg_catalog.now() - interval '1 minute'
+  null,
+  null
 )
 on conflict (profile_id) do nothing;
+
+-- Legacy (pre-047) 12-hour window for the unaffected account.
+alter table public.profiles disable trigger profiles_protect_trial_lifecycle;
+update public.profiles
+set subscription_expires_at = pg_catalog.now() + interval '12 hours'
+where id = '00000000-0000-0000-0000-000000046003';
+alter table public.profiles enable trigger profiles_protect_trial_lifecycle;
 
 insert into public.exam_sessions (user_id, device_id, route_slug)
 values (
@@ -109,7 +117,7 @@ values (
 select is(
   public.profile_has_current_trial_access('00000000-0000-0000-0000-000000046001'::uuid),
   true,
-  'the target has ordinary Trial access before termination'
+  'the target has Admin Trial access before termination'
 );
 
 set local role authenticated;
@@ -175,7 +183,7 @@ select throws_ok(
 select throws_ok(
   $$insert into public.exam_sessions (user_id, device_id, route_slug) values ('00000000-0000-0000-0000-000000046001', 'new-trial-device', 'route-1')$$,
   '42501',
-  'Trial access is locked or expired',
+  'Starting an exam requires an active Admin Trial or Premium',
   'termination blocks new exam sessions'
 );
 
@@ -235,7 +243,7 @@ select is(
 select is(
   public.profile_has_current_trial_access('00000000-0000-0000-0000-000000046003'::uuid),
   true,
-  'other users retain their ordinary Trial access'
+  'other users retain their Trial access'
 );
 
 set local role authenticated;

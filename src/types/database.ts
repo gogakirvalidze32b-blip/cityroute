@@ -193,9 +193,11 @@ export type Database = {
       trial_access_termination_audit: {
         Row: {
           id: number
-          profile_id: string
+          /** null once the account was deleted (migration 047 keeps the audit row). */
+          profile_id: string | null
           action: 'terminated' | 'restored'
-          performed_by: string
+          /** null once the admin account was deleted (migration 047). */
+          performed_by: string | null
           reason: string
           created_at: string
         }
@@ -420,44 +422,77 @@ export type PinRow = Database['public']['Tables']['pins']['Row']
 
 export type RouteWithPins = RouteRow & { pins: PinRow[] }
 
-export function isAccessActive(
+/** Statuses that can hold Trial access (an Admin Trial grant; status 'trial' also a legacy window). */
+export function isTrialFamilyStatus(status: Profile['subscription_status'] | null | undefined): boolean {
+  return status === 'trial' || status === 'expired' || status === 'cancelled'
+}
+
+/**
+ * The single Trial-expiry rule used by every access check (online, offline, labels).
+ * `trialExpiresAt` is the server's value from get_current_account_entitlement (undefined when
+ * the server gave none). For status 'trial' without a server value the profile expiry applies;
+ * for 'expired' / 'cancelled' only a server-confirmed Admin Trial counts. null = no Trial.
+ */
+export function trialExpiryOf(profile: Profile, trialExpiresAt?: string | null): string | null {
+  if (profile.subscription_status === 'trial') {
+    return trialExpiresAt === undefined ? profile.subscription_expires_at : trialExpiresAt
+  }
+  if (profile.subscription_status === 'expired' || profile.subscription_status === 'cancelled') {
+    return trialExpiresAt ?? null
+  }
+  return null
+}
+
+function timeAfter(value: string, now: number): boolean {
+  const ms = new Date(value).getTime()
+  return Number.isFinite(ms) && ms > now
+}
+
+/** Whether the account has access at `now` (Premium expiry, or the Trial expiry above). */
+export function isAccessActiveAt(
   profile: Profile | null,
+  now: number,
   trialExpiresAt?: string | null,
 ): boolean {
   if (!profile) return false
   if (profile.subscription_status === 'active') {
     const expiresAt = profile.subscription_expires_at
-    return expiresAt === null || new Date(expiresAt).getTime() > Date.now()
+    return expiresAt === null || timeAfter(expiresAt, now)
   }
-  if (profile.subscription_status === 'trial') {
-    const expiresAt = trialExpiresAt === undefined
-      ? profile.subscription_expires_at
-      : trialExpiresAt
-    return expiresAt !== null && new Date(expiresAt).getTime() > Date.now()
-  }
-  if (
-    (profile.subscription_status === 'expired' || profile.subscription_status === 'cancelled') &&
-    trialExpiresAt !== undefined &&
-    trialExpiresAt !== null
-  ) {
-    return new Date(trialExpiresAt).getTime() > Date.now()
+  if (isTrialFamilyStatus(profile.subscription_status)) {
+    const expiresAt = trialExpiryOf(profile, trialExpiresAt)
+    return expiresAt !== null && timeAfter(expiresAt, now)
   }
   return false
 }
 
+export function isAccessActive(
+  profile: Profile | null,
+  trialExpiresAt?: string | null,
+): boolean {
+  return isAccessActiveAt(profile, Date.now(), trialExpiresAt)
+}
+
+function remainingLabel(ms: number): string {
+  const totalMinutes = Math.floor(ms / 60000)
+  const days = Math.floor(totalMinutes / 1440)
+  const hours = Math.floor((totalMinutes % 1440) / 60)
+  const minutes = totalMinutes % 60
+  return days > 0 ? `${days} დღე ${hours} სთ` : `${hours} სთ ${minutes} წთ`
+}
+
 export function accessLabel(profile: Profile | null, trialExpiresAt?: string | null): string {
   if (!profile) return ''
-  if (profile.subscription_status === 'trial') {
-    const expiresAt = trialExpiresAt === undefined
-      ? profile.subscription_expires_at
-      : trialExpiresAt
-    if (expiresAt === null) return 'საცდელი პერიოდი დასრულებულია'
-    const ms = new Date(expiresAt).getTime() - Date.now()
-    if (ms <= 0) return 'საცდელი პერიოდი დასრულებულია'
-    const h = Math.floor(ms / 3600000)
-    const m = Math.floor((ms % 3600000) / 60000)
+  const trialExpiry = trialExpiryOf(profile, trialExpiresAt)
+  if (
+    profile.subscription_status === 'trial' ||
+    (isTrialFamilyStatus(profile.subscription_status) && trialExpiry !== null)
+  ) {
+    if (trialExpiry === null) return 'საცდელი ვერსია არ არის აქტიური'
+    const ms = new Date(trialExpiry).getTime() - Date.now()
+    if (!Number.isFinite(ms) || ms <= 0) return 'საცდელი პერიოდი დასრულებულია'
     const planNote = profile.subscription_plan ? '' : ' · აირჩიე პაკეტი'
-    return `საცდელი: ${h} სთ ${m} წთ დარჩა${planNote}`
+    return `საცდელი: ${remainingLabel(ms)} დარჩა${planNote}`
   }
   if (profile.subscription_status === 'active') {
     if (profile.subscription_payment_id) {

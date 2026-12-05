@@ -167,10 +167,10 @@ export function PlanSelectionPage() {
             </div>
           ) : trialActive ? (
             <div className="subscription-status subscription-status--trial">
-              <span className="subscription-status__icon" aria-hidden="true">12</span>
+              <span className="subscription-status__icon" aria-hidden="true">✓</span>
               <div>
-                <strong>უფასო Trial აქტიურია</strong>
-                <p>{profile ? accessLabel(profile) : 'Trial რეგისტრაციისას დაიწყო'}</p>
+                <strong>საცდელი ვერსია აქტიურია</strong>
+                <p>{profile ? accessLabel(profile, trialExpiresAt) : 'საცდელი ვერსია აქტიურია'}</p>
               </div>
             </div>
           ) : paidSubscriptionActive ? (
@@ -330,22 +330,12 @@ export function PlanSelectionPage() {
               onError={setError}
               disabled={packageCatalogLoading || Boolean(packageCatalogError) || !selectedPackage}
             />
-            {!entitlementStatusUnavailable && (
-              <>
-                <p className="subscription-trial-copy">ან გააგრძელე 12-საათიანი უფასო საცდელი პერიოდით:</p>
-                <div className="subscription-trial-support" data-testid="trial-activation-support">
-                  <p>საცდელი ვერსიის გააქტიურებისთვის დაუკავშირდით ადმინისტრატორს.</p>
-                  <SupportButton />
-                </div>
-                <button
-                  type="button"
-                  className="subscription-trial-button"
-                  disabled={submitting}
-                  onClick={() => void onContinue()}
-                >
-                  {submitting ? 'ინახება...' : '12 საათიანი უფასო წვდომის დაწყება'}
-                </button>
-              </>
+            {!entitlementStatusUnavailable && !trialActive && !activeSubscription && (
+              // No automatic Trial: an Admin activates it. The existing support-chat button stays as is.
+              <div className="subscription-trial-support" data-testid="trial-activation-support">
+                <p>საცდელი ვერსიის გააქტიურებისთვის დაუკავშირდით ადმინისტრატორს.</p>
+                <SupportButton />
+              </div>
             )}
             </>
             )}

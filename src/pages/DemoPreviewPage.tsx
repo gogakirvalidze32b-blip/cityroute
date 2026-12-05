@@ -47,7 +47,7 @@ export function DemoPreviewPage() {
         </div>
 
         <footer className="home-footer">
-          <p className="home-trial">⏱️ საცდელი: 11 საათი 15 წუთი · პრემიუმ · 119 ₾/თვე</p>
+          <p className="home-trial">⏱️ საცდელი: 2 დღე 5 სთ დარჩა · პრემიუმ · 119 ₾/თვე</p>
           <p className="muted home-meta">პრემიუმ · თელავი</p>
           <button type="button" className="logout-button">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -88,7 +88,7 @@ export function DemoPreviewPage() {
 
         <header className="plan-page__header" style={{ paddingBottom: '1rem' }}>
           <AppBrand centered />
-          <h1 style={{ color: '#fff', fontSize: '1.6rem', margin: '0.75rem 0 0.5rem', fontWeight: 700 }}>12 საათი ამოიწურა</h1>
+          <h1 style={{ color: '#fff', fontSize: '1.6rem', margin: '0.75rem 0 0.5rem', fontWeight: 700 }}>საცდელი ვერსია არ არის აქტიური</h1>
           
           <p className="muted plan-page__lead" style={{ 
             color: '#94a3b8', 
@@ -298,7 +298,7 @@ export function DemoPreviewPage() {
               backdropFilter: 'blur(10px)'
             }}>
               <p style={{ margin: 0, fontWeight: 500 }}>
-                {selectedPackage} მოწყობილობა · 12 საათიანი Trial უფასოდ
+                {selectedPackage} მოწყობილობა · საცდელი ვერსიისთვის დაუკავშირდით ადმინისტრატორს
               </p>
             </div>
           </div>

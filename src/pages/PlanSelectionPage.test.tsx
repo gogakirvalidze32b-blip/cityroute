@@ -102,7 +102,25 @@ describe('Premium package selection', () => {
     }
   })
 
-  it('preserves selected package pricing and the 12-hour trial path', async () => {
+  it('preserves selected package pricing and the Admin Trial first-pick path', async () => {
+    state.auth = {
+      ...state.auth,
+      entitlement: {
+        source: 'trial',
+        paymentStatus: null,
+        paymentAmount: null,
+        paymentCurrency: null,
+        deviceLimit: 1,
+        accessActive: true,
+        trialExpiresAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+      },
+      profile: {
+        subscription_status: 'trial',
+        subscription_plan: null,
+        subscription_expires_at: null,
+        device_slots: 1,
+      },
+    }
     render(
       <MemoryRouter initialEntries={['/plans']}>
         <Routes>
@@ -115,12 +133,12 @@ describe('Premium package selection', () => {
     fireEvent.click(await screen.findByRole('radio', { name: /2 მანქანა/ }))
     expect(screen.getAllByText(/199/).length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Pay for 2' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /უფასო/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'მარშრუტებზე გადასვლა' }))
     await waitFor(() => expect(state.selectPlan).toHaveBeenCalledWith('premium', 2))
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy()
   })
 
-  it('adds the Trial activation message and Support Chat without removing the 12-hour option', () => {
+  it('shows the Trial activation message next to the existing Support Chat and no automatic Trial button', async () => {
     render(
       <MemoryRouter initialEntries={['/plans']}>
         <Routes>
@@ -133,7 +151,43 @@ describe('Premium package selection', () => {
       'საცდელი ვერსიის გააქტიურებისთვის დაუკავშირდით ადმინისტრატორს.',
     )
     expect(screen.getByRole('link', { name: '💬 დახმარება / Support' })).toHaveAttribute('href', '/support')
-    expect(screen.getByRole('button', { name: '12 საათიანი უფასო წვდომის დაწყება' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /უფასო|12 საათ/ })).toBeNull()
+    expect(screen.queryByText(/12[- ]?საათ/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'მარშრუტებზე გადასვლა' })).toBeNull()
+    await screen.findByRole('radio', { name: /1 მანქანა/ })
+    expect(state.selectPlan).not.toHaveBeenCalled()
+  })
+
+  it('hides the Trial activation message while an Admin Trial is active', async () => {
+    state.auth = {
+      ...state.auth,
+      entitlement: {
+        source: 'trial',
+        paymentStatus: null,
+        paymentAmount: null,
+        paymentCurrency: null,
+        deviceLimit: 1,
+        accessActive: true,
+        trialExpiresAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+      },
+      profile: {
+        subscription_status: 'trial',
+        subscription_plan: null,
+        subscription_expires_at: null,
+        device_slots: 1,
+      },
+    }
+    render(
+      <MemoryRouter initialEntries={['/plans']}>
+        <Routes>
+          <Route path="/plans" element={<PlanSelectionPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('საცდელი ვერსია აქტიურია', { selector: 'strong' })).toBeTruthy()
+    expect(screen.queryByTestId('trial-activation-support')).toBeNull()
+    await screen.findByRole('radio', { name: /1 მანქანა/ })
   })
 
   it('shows only the active 1- and 2-device catalog packages', async () => {
@@ -237,6 +291,24 @@ describe('Premium package selection', () => {
 
   it('keeps the user on plan selection when the secure plan RPC rejects the trial choice', async () => {
     state.selectPlan.mockResolvedValue('This session is no longer active; sign in again')
+    state.auth = {
+      ...state.auth,
+      entitlement: {
+        source: 'trial',
+        paymentStatus: null,
+        paymentAmount: null,
+        paymentCurrency: null,
+        deviceLimit: 1,
+        accessActive: true,
+        trialExpiresAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+      },
+      profile: {
+        subscription_status: 'trial',
+        subscription_plan: null,
+        subscription_expires_at: null,
+        device_slots: 1,
+      },
+    }
     render(
       <MemoryRouter initialEntries={['/plans']}>
         <Routes>
@@ -246,7 +318,8 @@ describe('Premium package selection', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /უფასო/ }))
+    await screen.findByRole('radio', { name: /1 მანქანა/ })
+    fireEvent.click(screen.getByRole('button', { name: 'მარშრუტებზე გადასვლა' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This session is no longer active; sign in again',

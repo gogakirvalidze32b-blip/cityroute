@@ -1,5 +1,5 @@
 import type { SubscriptionPlan } from '@/data/subscription-plans'
-import { isAccessActive, type Profile } from '@/types/database'
+import { isAccessActive, isTrialFamilyStatus, type Profile } from '@/types/database'
 
 export type PlanFeatures = {
   routeAudio: boolean
@@ -19,18 +19,9 @@ const PLAN_MATRIX: Record<SubscriptionPlan, PlanFeatures> = {
   premium: FULL_FEATURES,
 }
 
+/** Trial access right now — the same rule as isAccessActive(), limited to Trial statuses. */
 export function isTrialActive(profile: Profile | null, trialExpiresAt?: string | null): boolean {
-  if (!profile) return false
-  if (
-    profile.subscription_status !== 'trial' &&
-    profile.subscription_status !== 'expired' &&
-    profile.subscription_status !== 'cancelled'
-  ) return false
-  const expiresAt = trialExpiresAt === undefined
-    ? profile.subscription_expires_at
-    : trialExpiresAt
-  if (expiresAt === null) return false
-  return new Date(expiresAt).getTime() > Date.now()
+  return Boolean(profile) && isTrialFamilyStatus(profile?.subscription_status) && isAccessActive(profile, trialExpiresAt)
 }
 
 export function needsPlanSelection(profile: Profile | null): boolean {

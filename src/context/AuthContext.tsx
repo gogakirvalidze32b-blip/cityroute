@@ -45,7 +45,7 @@ import {
 
 import type { Profile } from '@/types/database'
 
-import { isAccessActive } from '@/types/database'
+import { isAccessActive, trialExpiryOf } from '@/types/database'
 
 
 
@@ -120,6 +120,8 @@ export type CurrentAccountEntitlement = {
   accessActive: boolean
   trialExpiresAt?: string | null
   adminTrial?: boolean
+  /** Server rule (migration 047): may this account start a new exam session? */
+  examStartAllowed?: boolean
 }
 
 
@@ -270,6 +272,7 @@ async function fetchCurrentAccountEntitlement(): Promise<CurrentAccountEntitleme
   const accessActive: unknown = data.access_active
   const trialExpiresAt: unknown = data.trial_expires_at ?? null
   const adminTrial: unknown = data.admin_trial
+  const examStartAllowed: unknown = data.exam_start_allowed
   if (
     data.status !== 'ok' ||
     !isEntitlementSource(source) ||
@@ -282,6 +285,7 @@ async function fetchCurrentAccountEntitlement(): Promise<CurrentAccountEntitleme
     !isNullableString(paymentCurrency) ||
     !isNullableString(trialExpiresAt) ||
     (adminTrial !== undefined && typeof adminTrial !== 'boolean') ||
+    (examStartAllowed !== undefined && typeof examStartAllowed !== 'boolean') ||
     (source === 'trial' &&
       (typeof trialExpiresAt !== 'string' || !Number.isFinite(Date.parse(trialExpiresAt))))
   ) {
@@ -296,10 +300,13 @@ async function fetchCurrentAccountEntitlement(): Promise<CurrentAccountEntitleme
     accessActive,
     trialExpiresAt,
     ...(typeof adminTrial === 'boolean' ? { adminTrial } : {}),
+    ...(typeof examStartAllowed === 'boolean' ? { examStartAllowed } : {}),
   }
 }
 
 const PRESENCE_PING_INTERVAL_MS = 30_000
+/** Trial / inactive accounts: how often the screen re-reads the server entitlement. */
+export const TRIAL_ENTITLEMENT_REFRESH_MS = 60_000
 const NETWORK_GRACE_MS = 90_000
 
 // A failed request is only evidence of a connectivity problem, never of a revoked or inactive session.
@@ -451,12 +458,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (profile?.subscription_status === 'trial' ||
       profile?.subscription_status === 'expired' ||
       profile?.subscription_status === 'cancelled')
-  const effectiveTrialExpiresAt =
+  const effectiveTrialExpiresAt: string | null | undefined =
     hasTrialEntitlement
       ? entitlement.trialExpiresAt
-      : profile?.subscription_status === 'trial'
-        ? profile.subscription_expires_at
-      : null
+      : profile
+        ? trialExpiryOf(profile)
+        : null
 
   /** Set while access is granted from the offline snapshot (epoch ms when it ends). */
   const [offlineAccessUntilMs, setOfflineAccessUntilMs] = useState<number | null>(null)
@@ -878,14 +885,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
+    // The server enforces Trial access on every request (RLS + exam-session guard), so an Admin
+    // termination blocks data at once; this refresh only updates the screen. A slower interval
+    // plus focus / tab-visible refreshes replaces the former 5-second polling.
+    const onVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void synchronizeTrialEntitlement()
+      }
+    }
     const intervalId = window.setInterval(() => {
       void synchronizeTrialEntitlement()
-    }, 5_000)
+    }, TRIAL_ENTITLEMENT_REFRESH_MS)
     window.addEventListener('focus', synchronizeTrialEntitlement)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       mounted = false
       window.clearInterval(intervalId)
       window.removeEventListener('focus', synchronizeTrialEntitlement)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [session?.user.id, profileReady, deviceBinding, profile, entitlement?.source])
 

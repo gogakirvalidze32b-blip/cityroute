@@ -1,4 +1,5 @@
--- Run after migration 043_admin_trial_access_control.sql.
+-- Runs against the full migration chain (through 047). Since 047 there is no automatic Trial;
+-- the "standard" account below is given a legacy (pre-047) 12-hour window explicitly.
 begin;
 
 set local role postgres;
@@ -17,8 +18,10 @@ language plpgsql
 as $confirm$
 declare
   v_result jsonb;
-  v_amount text := case p_amount when 99 then '99.00' when 179 then '179.00' else p_amount::text end;
+  v_amount text := pg_catalog.to_char(p_amount, 'FM999990.00');
 begin
+  -- Since 033/034 a pending BOG row may only be written on the checkout path (as in 033's test).
+  perform pg_catalog.set_config('cityroute.bog_payment_create', 'on', true);
   insert into public.payment_transactions (
     user_id, provider, payment_id, merchant_payment_id, amount, currency, status, metadata
   )
@@ -26,6 +29,7 @@ begin
     p_user, 'bog', p_payment, p_merchant, p_amount, 'GEL', 'pending',
     pg_catalog.jsonb_build_object('provider', 'bog', 'device_slots', p_slots, 'package_price', p_amount)
   );
+  perform pg_catalog.set_config('cityroute.bog_payment_create', 'off', true);
   perform pg_catalog.set_config('request.jwt.claim.role', 'cityroute_bog_confirmer', true);
   perform pg_catalog.set_config('request.jwt.claims', '{"role":"cityroute_bog_confirmer"}', true);
   v_result := public.update_bog_payment_status(
@@ -67,6 +71,11 @@ values (
 )
 on conflict (id) do nothing;
 
+-- The sign-up trigger already created 'trial' profiles; set the fixture state directly
+-- (protect_trial_lifecycle only allows creating 'trial' profiles).
+alter table public.profiles disable trigger profiles_protect_trial_birth;
+alter table public.profiles disable trigger profiles_protect_trial_lifecycle;
+
 insert into public.profiles (
   id, full_name, trial_started_at, subscription_status,
   subscription_expires_at, subscription_plan
@@ -95,13 +104,21 @@ values (
   null,
   null
 )
-on conflict (id) do nothing;
+on conflict (id) do update
+  set full_name = excluded.full_name,
+      trial_started_at = excluded.trial_started_at,
+      subscription_status = excluded.subscription_status,
+      subscription_expires_at = excluded.subscription_expires_at,
+      subscription_plan = excluded.subscription_plan;
+
+alter table public.profiles enable trigger profiles_protect_trial_birth;
+alter table public.profiles enable trigger profiles_protect_trial_lifecycle;
 
 select pg_temp.confirm_bog(
   '00000000-0000-0000-0000-000000043002',
   'trial-access-043-paid',
   'merchant-trial-access-043-paid',
-  179,
+  199,  -- current 2-device price since migration 041
   2
 );
 
@@ -156,6 +173,14 @@ values (
   '00000000-0000-0000-0000-000000043023',
   pg_catalog.now(), pg_catalog.now(), pg_catalog.now(), 'trial-admin-043-device'
 );
+
+-- Simulate an automatic 12-hour window created before migration 047 (the sign-up trigger
+-- no longer creates one, so the profile insert above was a no-op for this account).
+alter table public.profiles disable trigger profiles_protect_trial_lifecycle;
+update public.profiles
+set subscription_expires_at = pg_catalog.now() + interval '12 hours'
+where id = '00000000-0000-0000-0000-000000043001';
+alter table public.profiles enable trigger profiles_protect_trial_lifecycle;
 
 select ok(
   to_regclass('public.trial_access_permissions') is not null,
@@ -276,15 +301,17 @@ select ok(
 select is(
   public.profile_has_current_trial_access('00000000-0000-0000-0000-000000043001'::uuid),
   true,
-  'users without an admin override keep the standard 12-hour Trial'
+  'a legacy 12-hour window without an admin override keeps running until it ends'
 );
 
-select lives_ok(
+select throws_ok(
   $$
     insert into public.exam_sessions (user_id, device_id, route_slug)
     values ('00000000-0000-0000-0000-000000043001', 'trial-device-043', 'r1')
   $$,
-  'an active standard 12-hour Trial can start an exam session'
+  '42501',
+  'Starting an exam requires an active Admin Trial or Premium',
+  'a legacy 12-hour window cannot start an exam session (only an Admin Trial can)'
 );
 
 set local role authenticated;
@@ -299,8 +326,8 @@ select is(
   'the standard Trial entitlement remains active without an admin override'
 );
 select is(
-  public.get_current_account_entitlement()->>'trial_expires_at',
-  (select subscription_expires_at::text from public.profiles
+  (public.get_current_account_entitlement()->>'trial_expires_at')::timestamptz,
+  (select subscription_expires_at from public.profiles
    where id = '00000000-0000-0000-0000-000000043001'),
   'the standard Trial entitlement keeps the profile 12-hour expiry'
 );
@@ -430,7 +457,7 @@ select is(
 );
 select is(
   (public.get_current_account_entitlement()->>'payment_amount')::numeric,
-  179::numeric,
+  199::numeric,
   'a Trial grant does not alter the Premium payment amount'
 );
 select is(

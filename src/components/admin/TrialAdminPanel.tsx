@@ -93,15 +93,18 @@ export function TrialAdminPanel() {
     setSaving(true)
     setError(null)
     setNotice(null)
+    const extending = enabled && user.status === 'ACTIVE'
     try {
       const updated = await adminSetTrialAccess(user.email, enabled, duration)
       setUser(updated)
       void refreshActiveTrials()
       if (updated) {
         setNotice(
-          enabled
-            ? `Trial წვდომა ჩაირთო ${duration} დღით.`
-            : 'Admin Trial override გაუქმდა. ჩვეულებრივი Trial ვადის ბოლომდე შეიძლება აქტიური დარჩეს.',
+          extending
+            ? `Trial გაგრძელდა ${duration} დღით.`
+            : enabled
+              ? `Trial წვდომა ჩაირთო ${duration} დღით.`
+              : 'Trial გამოირთო — მომხმარებლის საცდელი წვდომა დაიხურა.',
         )
       }
     } catch (reason) {
@@ -142,7 +145,7 @@ export function TrialAdminPanel() {
         <header className="ta-head">
           <div>
             <h2 id="trial-admin-title">Trial წვდომის მართვა</h2>
-            <p>ჩვეულებრივი 12-საათიანი Trial უცვლელია. მომხმარებლის მოძებნა და წვდომის მართვა ელფოსტით ხდება.</p>
+            <p>ავტომატური Trial აღარ არსებობს — საცდელ ვერსიას მხოლოდ ადმინისტრატორი რთავს. მომხმარებლის მოძებნა და წვდომის მართვა ელფოსტით ხდება.</p>
           </div>
         </header>
 
@@ -153,7 +156,7 @@ export function TrialAdminPanel() {
               {activeLoading ? 'იტვირთება...' : 'განახლება'}
             </button>
           </div>
-          <p className="ta-active__hint">ნაჩვენებია მოქმედი 12-საათიანი და ადმინისტრატორის მიერ მინიჭებული Trial-ები.</p>
+          <p className="ta-active__hint">ნაჩვენებია ადმინისტრატორის მიერ ჩართული მოქმედი Trial-ები.</p>
           {activeError && <p className="dsa-error" role="alert">{activeError}</p>}
           {activeLoading && <p className="muted" role="status">აქტიური Trial მომხმარებლები იტვირთება...</p>}
           {!activeLoading && !activeError && activeTrials.length === 0 && (
@@ -247,6 +250,9 @@ export function TrialAdminPanel() {
               </select>
               {user.status === 'ACTIVE' ? (
                 <>
+                  <button type="button" className="dsa-button dsa-button--primary" disabled={saving} onClick={() => void changeAccess(true)}>
+                    {saving ? 'მუშავდება...' : `Trial-ის გაგრძელება (+${duration} დღე)`}
+                  </button>
                   <button type="button" className="dsa-button" disabled={saving} onClick={() => void changeAccess(false)}>
                   {saving ? 'მუშავდება...' : 'Trial-ის გამორთვა'}
                   </button>

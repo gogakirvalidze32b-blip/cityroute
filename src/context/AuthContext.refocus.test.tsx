@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, act, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { AuthProvider, useAuth } from './AuthContext'
+import { AuthProvider, TRIAL_ENTITLEMENT_REFRESH_MS, useAuth } from './AuthContext'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 
 type Cb = (event: string, session: unknown) => void
@@ -473,7 +473,9 @@ describe('AuthContext – tab refocus', () => {
       )
 
       await waitFor(() => expect(screen.getByTestId('s').textContent).toBe('noaccess:u1'))
-      const poll = intervalSpy.mock.calls.find(([, delay]) => delay === 5_000)?.[0]
+      // Polling was reduced from 5 s to 60 s; the server still locks access on its own at once.
+      expect(TRIAL_ENTITLEMENT_REFRESH_MS).toBe(60_000)
+      const poll = intervalSpy.mock.calls.find(([, delay]) => delay === TRIAL_ENTITLEMENT_REFRESH_MS)?.[0]
       expect(typeof poll).toBe('function')
 
       h.entitlementResponse = {
@@ -497,7 +499,7 @@ describe('AuthContext – tab refocus', () => {
         )
       })
       const currentPoll = intervalSpy.mock.calls
-        .filter(([, delay]) => delay === 5_000)
+        .filter(([, delay]) => delay === TRIAL_ENTITLEMENT_REFRESH_MS)
         .map(([callback]) => callback)
         .slice(-1)[0]
 
@@ -518,6 +520,90 @@ describe('AuthContext – tab refocus', () => {
     } finally {
       intervalSpy.mockRestore()
     }
+  })
+
+  it('re-checks a revoked Trial as soon as the tab becomes visible again', async () => {
+    h.profileFetch = async () => ({
+      data: {
+        ...profile('u1'),
+        subscription_status: 'trial',
+        subscription_plan: null,
+        subscription_expires_at: null,
+      },
+      error: null,
+    })
+    h.entitlementResponse = {
+      status: 'ok',
+      entitlement: 'trial',
+      payment_status: null,
+      payment_amount: null,
+      payment_currency: null,
+      device_limit: 1,
+      access_active: true,
+      trial_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      admin_trial: true,
+    }
+
+    render(
+      <AuthProvider>
+        <Gate />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId('s').textContent).toBe('access:u1'))
+
+    h.entitlementResponse = {
+      status: 'ok',
+      entitlement: 'inactive',
+      payment_status: null,
+      payment_amount: null,
+      payment_currency: null,
+      device_limit: 1,
+      access_active: false,
+    }
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await waitFor(() => expect(screen.getByTestId('s').textContent).toBe('noaccess:u1'))
+  })
+
+  it('reads the server exam_start_allowed flag and does not trust a malformed value', async () => {
+    function ExamStartProbe() {
+      const { entitlement } = useAuth()
+      const value = entitlement?.examStartAllowed
+      return <output data-testid="exam-start">{value === undefined ? 'unset' : String(value)}</output>
+    }
+    h.profileFetch = async () => ({
+      data: { ...profile('u1'), subscription_status: 'trial', subscription_plan: null, subscription_expires_at: null },
+      error: null,
+    })
+    h.entitlementResponse = {
+      status: 'ok',
+      entitlement: 'trial',
+      payment_status: null,
+      payment_amount: null,
+      payment_currency: null,
+      device_limit: 1,
+      access_active: true,
+      trial_expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      admin_trial: true,
+      exam_start_allowed: false,
+    }
+    const first = render(
+      <AuthProvider>
+        <ExamStartProbe />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId('exam-start').textContent).toBe('false'))
+    first.unmount()
+
+    h.entitlementResponse = { ...(h.entitlementResponse as object), exam_start_allowed: 'yes' }
+    render(
+      <AuthProvider>
+        <ExamStartProbe />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId('exam-start').textContent).toBe('unset'))
   })
 
   it('sends an activity heartbeat and reactivates an idle session when the user returns', async () => {

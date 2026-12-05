@@ -1,0 +1,52 @@
+name: Trial pgTAP
+
+# Trial / Admin Trial database regressions (migrations 042-047). Runs the whole migration chain
+# on an isolated, throw-away local Supabase in CI; it never connects to Preview or Production.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/trial-pgtap.yml
+      - supabase/migrations/**
+      - supabase/tests/04[2-7]_*.test.sql
+  push:
+    branches:
+      - 'preview/**'
+    paths:
+      - .github/workflows/trial-pgtap.yml
+      - supabase/migrations/**
+      - supabase/tests/04[2-7]_*.test.sql
+
+jobs:
+  trial-pgtap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Prepare isolated database test project
+        shell: bash
+        run: |
+          mkdir -p .ci-trial/supabase/migrations .ci-trial/supabase/tests
+          cp supabase/config.toml .ci-trial/supabase/config.toml
+          cp supabase/migrations/*.sql .ci-trial/supabase/migrations/
+          for test in supabase/tests/04[2-7]_*.test.sql; do
+            cp "$test" .ci-trial/supabase/tests/
+          done
+          ls .ci-trial/supabase/tests
+
+      - name: Start isolated Supabase database
+        run: supabase start --workdir .ci-trial
+
+      - name: Run Trial pgTAP regressions
+        run: supabase test db --local --workdir .ci-trial
+
+      - name: Stop isolated Supabase database
+        if: always()
+        run: supabase stop --workdir .ci-trial

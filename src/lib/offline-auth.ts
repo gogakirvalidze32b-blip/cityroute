@@ -11,7 +11,7 @@
 // localStorage and the clock. Server data stays protected by RLS and the server checks run
 // again as soon as the network returns. Content usable offline is what this device already
 // holds (bundled routes, downloaded voice and map tiles).
-import type { Profile } from '@/types/database'
+import { isAccessActiveAt, isTrialFamilyStatus, trialExpiryOf, type Profile } from '@/types/database'
 
 export const OFFLINE_AUTH_GRACE_MS = 24 * 60 * 60 * 1000
 /** Tolerated clock jitter before a backwards clock jump invalidates the snapshot. */
@@ -61,27 +61,7 @@ export function profileAccessActiveAt(
   now: number,
   trialExpiresAt?: string | null,
 ): boolean {
-  const expiresAt =
-    (profile.subscription_status === 'trial' ||
-      profile.subscription_status === 'expired' ||
-      profile.subscription_status === 'cancelled') &&
-    trialExpiresAt !== undefined
-    ? trialExpiresAt
-    : profile.subscription_expires_at
-  const expiry = expiresAt === null ? null : new Date(expiresAt).getTime()
-  if (
-    (profile.subscription_status === 'expired' || profile.subscription_status === 'cancelled') &&
-    (trialExpiresAt === undefined || trialExpiresAt === null)
-  ) return false
-  if (profile.subscription_status === 'active') return expiry === null || (Number.isFinite(expiry) && (expiry as number) > now)
-  if (
-    profile.subscription_status === 'trial' ||
-    profile.subscription_status === 'expired' ||
-    profile.subscription_status === 'cancelled'
-  ) {
-    return expiry !== null && Number.isFinite(expiry) && expiry > now
-  }
-  return false
+  return isAccessActiveAt(profile, now, trialExpiresAt)
 }
 
 /** When offline access ends: min(verifiedAt + 24 h, the effective subscription expiry). */
@@ -93,12 +73,8 @@ export function offlineAccessUntil(
   const trialExpiresAt = snapshot.entitlement?.source === 'trial'
     ? snapshot.entitlement.trialExpiresAt
     : undefined
-  const expiresAt =
-    (snapshot.profile.subscription_status === 'trial' ||
-      snapshot.profile.subscription_status === 'expired' ||
-      snapshot.profile.subscription_status === 'cancelled') &&
-    trialExpiresAt !== undefined
-    ? trialExpiresAt
+  const expiresAt = isTrialFamilyStatus(snapshot.profile.subscription_status)
+    ? trialExpiryOf(snapshot.profile, trialExpiresAt)
     : snapshot.profile.subscription_expires_at
   const expiry = expiresAt === null ? Number.POSITIVE_INFINITY : new Date(expiresAt).getTime()
   return Math.min(graceEnd, Number.isFinite(expiry) ? expiry : graceEnd)

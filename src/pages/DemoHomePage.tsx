@@ -26,7 +26,7 @@ export function DemoHomePage() {
           marginTop: '1rem',
           fontSize: '0.9rem'
         }}>
-          🎨 <strong>DEMO MODE</strong> - UI Preview (საცდელი: 12 საათი · პრემიუმ პაკეტი 119 ₾/თვე)
+          🎨 <strong>DEMO MODE</strong> - UI Preview (საცდელი ვერსია · პრემიუმ პაკეტი 119 ₾/თვე)
         </div>
       </header>
 
@@ -47,7 +47,7 @@ export function DemoHomePage() {
 
       <footer className="home-footer">
         <p className="home-trial">
-          ⏱️ საცდელი: 11 საათი 45 წუთი · პრემიუმ · 119 ₾/თვე
+          ⏱️ საცდელი: 2 დღე 5 სთ დარჩა · პრემიუმ · 119 ₾/თვე
         </p>
         <p className="muted home-meta" style={{ marginTop: '1rem' }}>
           <strong>✅ რა შეიცვალა:</strong>

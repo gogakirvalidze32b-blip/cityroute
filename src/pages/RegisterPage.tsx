@@ -380,7 +380,7 @@ export function RegisterPage({ demo = false }: { demo?: boolean } = {}) {
           <>
             <h1 id="register-title">ინსტრუქტორის რეგისტრაცია</h1>
             <p className="muted">
-              12-საათიანი საცდელი წვდომა · შეავსეთ მონაცემები და აირჩიეთ დადასტურების მეთოდი
+              შეავსეთ მონაცემები და აირჩიეთ დადასტურების მეთოდი
             </p>
             <form onSubmit={handleFormSubmit} className="form register-form" noValidate>
               <label>

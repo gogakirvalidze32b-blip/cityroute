@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 
@@ -48,10 +48,19 @@ function CarFullscreenButton({ floating = false }: { floating?: boolean }) {
 export function RoutePage() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
-  const { hasAccess, deviceBlocked, user, profile, adminTrialAccess } = useAuth()
-  const examStartAllowed = Boolean(
+  const { hasAccess, deviceBlocked, user, profile, adminTrialAccess, entitlement } = useAuth()
+  // One rule, decided by the server (get_current_account_entitlement.exam_start_allowed, the
+  // same rule the exam-session guard enforces). Before migration 047 the field is absent and
+  // the former client rule applies.
+  const serverExamStartAllowed = entitlement?.examStartAllowed ?? Boolean(
     profile && (profile.subscription_status !== 'trial' || adminTrialAccess),
   )
+  // Once allowed on this page, keep it for this page visit: a Trial that ends mid-exam must not
+  // reset the drive. The server still decides what may be saved (bounded finish after a natural
+  // end; Admin disable / termination blocks it at once), and a reload re-reads the rule.
+  const examStartLatchedRef = useRef(false)
+  if (serverExamStartAllowed) examStartLatchedRef.current = true
+  const examStartAllowed = serverExamStartAllowed || examStartLatchedRef.current
   const { routes } = useRoutes()
   const [tabId, setTabId] = useState<string | null>(null)
   const [tabIdentityError, setTabIdentityError] = useState<string | null>(null)

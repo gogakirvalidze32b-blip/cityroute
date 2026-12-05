@@ -1,4 +1,6 @@
--- Run after migration 045_admin_trial_entitlement_alignment.sql.
+-- Runs against the full migration chain (through 047). The sign-up trigger already creates a
+-- 'trial' profile for every auth user, so the intended profile states are written explicitly
+-- (lifecycle triggers disabled inside this rolled-back transaction).
 begin;
 
 set local role postgres;
@@ -42,6 +44,9 @@ values
   pg_catalog.now(), '{}'::jsonb, '{}'::jsonb, pg_catalog.now(), pg_catalog.now()
 )
 on conflict (id) do nothing;
+
+alter table public.profiles disable trigger profiles_protect_trial_birth;
+alter table public.profiles disable trigger profiles_protect_trial_lifecycle;
 
 insert into public.profiles (
   id, full_name, trial_started_at, subscription_status,
@@ -88,7 +93,15 @@ values
   null,
   null
 )
-on conflict (id) do nothing;
+on conflict (id) do update
+  set full_name = excluded.full_name,
+      trial_started_at = excluded.trial_started_at,
+      subscription_status = excluded.subscription_status,
+      subscription_expires_at = excluded.subscription_expires_at,
+      subscription_plan = excluded.subscription_plan;
+
+alter table public.profiles enable trigger profiles_protect_trial_birth;
+alter table public.profiles enable trigger profiles_protect_trial_lifecycle;
 
 insert into public.trial_access_permissions (
   profile_id, granted_by, granted_at, expires_at
@@ -126,8 +139,8 @@ on conflict (profile_id) do nothing;
 
 select is(
   public.profile_has_current_trial_access('00000000-0000-0000-0000-000000045001'::uuid),
-  true,
-  'revoking Admin Trial falls back to an unexpired standard Trial'
+  false,
+  'an Admin disable also ends a legacy 12-hour window (no fallback since 047)'
 );
 
 select is(
