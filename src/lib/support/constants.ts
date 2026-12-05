@@ -24,5 +24,11 @@ export const MESSAGE_PAGE_SIZE = 50
 export const SIGNED_URL_TTL_SECONDS = 3600
 /** Safety-net polling in case the Realtime socket silently drops (mobile). */
 export const POLL_INTERVAL_MS = 20_000
+/** While the thread's Realtime channel is not joined (still connecting, error,
+ *  timed out, closed), poll this often so new messages still show up quickly. */
+export const REALTIME_DOWN_POLL_INTERVAL_MS = 4_000
+/** Re-subscribe a failed thread channel with backoff: 2 s, 4 s, 8 s … max 30 s. */
+export const REALTIME_RETRY_BASE_MS = 2_000
+export const REALTIME_RETRY_MAX_MS = 30_000
 export const ADMIN_LIST_POLL_INTERVAL_MS = 15_000
 export const UNREAD_POLL_INTERVAL_MS = 60_000

@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
   fetchMessages: vi.fn(),
@@ -23,14 +23,27 @@ const row = (o: any = {}) => ({
 })
 
 let realtime: (r: any, e: 'INSERT' | 'UPDATE') => void
+let channelStatus: (s: 'SUBSCRIBED' | 'CHANNEL_ERROR' | 'TIMED_OUT' | 'CLOSED') => void
+const unsubscribes: Array<ReturnType<typeof vi.fn>> = []
 
 beforeEach(() => {
   localStorage.clear()
   vi.clearAllMocks()
+  unsubscribes.length = 0
   api.fetchMessages.mockResolvedValue({ messages: [], attachments: {}, hasMore: false })
   api.fetchAttachmentsFor.mockResolvedValue({})
   api.markRead.mockResolvedValue(undefined)
-  api.subscribeToThread.mockImplementation((_id: string, cb: any) => { realtime = cb; return () => undefined })
+  api.subscribeToThread.mockImplementation((_id: string, cb: any, onStatus: any) => {
+    realtime = cb
+    channelStatus = onStatus ?? (() => undefined)
+    const off = vi.fn()
+    unsubscribes.push(off)
+    return off
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 const setup = (viewer: 'user' | 'admin' = 'user') =>
@@ -167,5 +180,132 @@ describe('useSupportThread — receiving', () => {
     api.fetchMessages.mockRejectedValueOnce(new Error('boom'))
     const { result } = setup()
     await waitFor(() => expect(result.current.loadError).toMatch(/ERR:boom/))
+  })
+})
+
+describe('useSupportThread — live updates without leaving the chat', () => {
+  const flush = async (ms = 0) => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+    })
+  }
+
+  it('a message sent while the first load is still in flight stays on screen', async () => {
+    let finishLoad!: (v: any) => void
+    api.fetchMessages.mockReturnValueOnce(new Promise((r) => (finishLoad = r)))
+    api.sendMessage.mockReturnValue(new Promise(() => undefined))
+    const { result } = setup()
+    act(() => { expect(result.current.send({ body: 'fast typer', images: [] })).toBeNull() })
+    expect(result.current.items.map((i) => i.body)).toEqual(['fast typer'])
+
+    await act(async () => { finishLoad({ messages: [row({ id: 'old', body: 'earlier' })], attachments: {}, hasMore: false }) })
+    expect(result.current.items.map((i) => i.body)).toEqual(['earlier', 'fast typer'])
+    expect(result.current.items[1].delivery).toBe('sending')
+    // The in-flight message stays in the crash-safe outbox until confirmed.
+    expect(localStorage.getItem('cityroute-support-outbox-u1')).toContain('fast typer')
+  })
+
+  it('a Realtime arrival during the first load is kept (not overwritten by the load)', async () => {
+    let finishLoad!: (v: any) => void
+    api.fetchMessages.mockReturnValueOnce(new Promise((r) => (finishLoad = r)))
+    const { result } = setup()
+    await act(async () => { realtime(row({ id: 'live1', sender_type: 'admin', body: 'live' }), 'INSERT') })
+    await act(async () => { finishLoad({ messages: [], attachments: {}, hasMore: false }) })
+    expect(result.current.items.map((i) => i.id)).toEqual(['live1'])
+  })
+
+  it('an incoming message shows at once, before its attachment lookup finishes', async () => {
+    api.fetchAttachmentsFor.mockReturnValue(new Promise(() => undefined))
+    const { result } = setup()
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    act(() => { realtime(row({ id: 'a2', sender_type: 'admin', body: 'instant' }), 'INSERT') })
+    expect(result.current.items.map((i) => i.body)).toEqual(['instant'])
+  })
+
+  it('the same message from Realtime and from polling shows once', async () => {
+    const msg = row({ id: 'm9', sender_type: 'admin', body: 'once' })
+    const { result } = setup()
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    await act(async () => { realtime(msg, 'INSERT') })
+    api.fetchMessages.mockResolvedValue({ messages: [msg], attachments: {}, hasMore: false })
+    await act(async () => { channelStatus('SUBSCRIBED') }) // triggers a catch-up fetch
+    await waitFor(() => expect(api.fetchMessages).toHaveBeenCalledTimes(2))
+    expect(result.current.items.filter((i) => i.id === 'm9')).toHaveLength(1)
+  })
+
+  it('catches up when the channel joins (message written between load and join)', async () => {
+    const { result } = setup()
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    api.fetchMessages.mockResolvedValue({ messages: [row({ id: 'gap', sender_type: 'admin', body: 'in the gap' })], attachments: {}, hasMore: false })
+    await act(async () => { channelStatus('SUBSCRIBED') })
+    await waitFor(() => expect(result.current.items.map((i) => i.body)).toEqual(['in the gap']))
+  })
+
+  it('re-subscribes after a channel error, and ignores the old channel afterwards', async () => {
+    vi.useFakeTimers()
+    const { result } = setup()
+    await flush()
+    expect(result.current.loading).toBe(false)
+    expect(api.subscribeToThread).toHaveBeenCalledTimes(1)
+    const firstStatus = channelStatus
+
+    await act(async () => { firstStatus('CHANNEL_ERROR') })
+    await flush(1_999)
+    expect(api.subscribeToThread).toHaveBeenCalledTimes(1)
+    await flush(1)
+    expect(api.subscribeToThread).toHaveBeenCalledTimes(2)
+    expect(unsubscribes[0]).toHaveBeenCalledTimes(1) // old channel removed
+
+    // A late CLOSED from the removed channel must not start another reconnect.
+    await act(async () => { firstStatus('CLOSED') })
+    await flush(60_000)
+    expect(api.subscribeToThread).toHaveBeenCalledTimes(2)
+  })
+
+  it('polls fast while the channel is not joined, and slowly once it is', async () => {
+    vi.useFakeTimers()
+    const { result } = setup()
+    await flush()
+    expect(result.current.loading).toBe(false)
+    const afterLoad = api.fetchMessages.mock.calls.length
+
+    await flush(4_000)
+    expect(api.fetchMessages.mock.calls.length).toBe(afterLoad + 1) // not joined yet → 4 s poll
+
+    api.fetchMessages.mockResolvedValue({ messages: [row({ id: 'p1', sender_type: 'admin', body: 'polled' })], attachments: {}, hasMore: false })
+    await flush(4_000)
+    expect(result.current.items.map((i) => i.body)).toEqual(['polled'])
+
+    await act(async () => { channelStatus('SUBSCRIBED') }) // joined → one catch-up fetch
+    const afterJoin = api.fetchMessages.mock.calls.length
+    await flush(16_000)
+    expect(api.fetchMessages.mock.calls.length).toBe(afterJoin) // no fast polling while live
+    await flush(4_000)
+    expect(api.fetchMessages.mock.calls.length).toBe(afterJoin + 1) // 20 s safety net
+  })
+
+  it('cleans up on leaving the chat: channel removed, no more polling or retries', async () => {
+    vi.useFakeTimers()
+    const { result, unmount } = setup()
+    await flush()
+    expect(result.current.loading).toBe(false)
+    await act(async () => { channelStatus('CHANNEL_ERROR') })
+    unmount()
+    expect(unsubscribes[0]).toHaveBeenCalledTimes(1)
+    const calls = api.fetchMessages.mock.calls.length
+    await flush(120_000)
+    expect(api.fetchMessages.mock.calls.length).toBe(calls)
+    expect(api.subscribeToThread).toHaveBeenCalledTimes(1)
+  })
+
+  it('a new conversation gets a fresh channel and the old one is removed', async () => {
+    const { rerender } = renderHook(({ id }) => useSupportThread({ conversationId: id, viewer: 'user', userId: 'u1' }), {
+      initialProps: { id: 'c1' },
+    })
+    await waitFor(() => expect(api.subscribeToThread).toHaveBeenCalledTimes(1))
+    rerender({ id: 'c2' })
+    await waitFor(() => expect(api.subscribeToThread).toHaveBeenCalledTimes(2))
+    expect(api.subscribeToThread.mock.calls[1][0]).toBe('c2')
+    expect(unsubscribes[0]).toHaveBeenCalledTimes(1)
   })
 })

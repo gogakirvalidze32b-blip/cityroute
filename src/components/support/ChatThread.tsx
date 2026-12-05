@@ -58,12 +58,19 @@ export function ChatThread({
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
   const prevHeight = useRef<number | null>(null)
+  const lastKey = useRef<string | null>(null)
   const [open, setOpen] = useState<string | null>(null)
 
   // Keep the view pinned to the newest message unless the reader scrolled up.
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
+    // A message I just sent always comes into view, even if I had scrolled up.
+    const last = items[items.length - 1]
+    if (last && last.key !== lastKey.current) {
+      if (lastKey.current !== null && last.senderType === viewer) stick.current = true
+      lastKey.current = last.key
+    }
     if (prevHeight.current !== null) {
       // History was prepended: keep the visible message where it was.
       el.scrollTop += el.scrollHeight - prevHeight.current
@@ -71,7 +78,7 @@ export function ChatThread({
       return
     }
     if (stick.current) el.scrollTop = el.scrollHeight
-  }, [items, urls])
+  }, [items, urls, viewer])
 
   useEffect(() => {
     if (loadingOlder) prevHeight.current = scroller.current?.scrollHeight ?? null

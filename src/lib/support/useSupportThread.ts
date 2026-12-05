@@ -22,11 +22,17 @@ import {
   setProgress,
   sortItems,
 } from './chat-state'
-import { MAX_BODY_LENGTH, POLL_INTERVAL_MS } from './constants'
+import {
+  MAX_BODY_LENGTH,
+  POLL_INTERVAL_MS,
+  REALTIME_DOWN_POLL_INTERVAL_MS,
+  REALTIME_RETRY_BASE_MS,
+  REALTIME_RETRY_MAX_MS,
+} from './constants'
 import type { AcceptedImage } from './image-validation'
 import { addToOutbox, loadOutbox, removeFromOutbox } from './outbox-storage'
 import { S } from './strings'
-import type { ChatAttachment, ChatItem, PendingPayload, SupportSenderType } from './types'
+import type { ChatAttachment, ChatItem, PendingPayload, SupportMessageRow, SupportSenderType } from './types'
 import { uploadSupportImage } from './upload'
 import { uuid } from './uuid'
 
@@ -109,15 +115,21 @@ export function useSupportThread({ conversationId, viewer, userId }: UseSupportT
       try {
         const page = await fetchMessages(conversationId)
         if (cancelled) return
-        let next = applyServerMessages([], page.messages, page.attachments)
+        const outbox = viewer === 'user' && userId ? loadOutbox(userId) : []
 
-        // Text that was typed but never confirmed (network drop, reload):
-        // bring it back as a "failed — retry" bubble instead of losing it.
-        if (viewer === 'user' && userId) {
-          for (const e of loadOutbox(userId)) {
+        // MERGE into what is already on screen — a message the user sent, or a
+        // Realtime arrival, while this first fetch was in flight must not vanish.
+        update((prev) => {
+          let next = applyServerMessages(prev, page.messages, page.attachments)
+
+          // Text that was typed but never confirmed (network drop, reload):
+          // bring it back as a "failed — retry" bubble instead of losing it.
+          for (const e of outbox) {
             if (e.conversationId !== conversationId) continue
-            if (next.some((i) => i.clientId === e.clientId)) {
-              removeFromOutbox(userId, e.clientId)
+            const known = next.find((i) => i.clientId === e.clientId)
+            if (known) {
+              // Confirmed → done. Still sending in this session → leave it alone.
+              if (known.delivery === 'sent' && userId) removeFromOutbox(userId, e.clientId)
               continue
             }
             const pending = makePendingItem({
@@ -133,9 +145,8 @@ export function useSupportThread({ conversationId, viewer, userId }: UseSupportT
             payloads.current.set(e.clientId, { clientId: e.clientId, body: e.body, files: [], uploaded: [] })
             next = sortItems([...next, pending])
           }
-        }
-        itemsRef.current = next
-        setItems(next)
+          return next
+        })
         setHasMore(page.hasMore)
       } catch (e) {
         if (!cancelled) setLoadError(toSupportError(e).userMessage)
@@ -146,42 +157,88 @@ export function useSupportThread({ conversationId, viewer, userId }: UseSupportT
     return () => {
       cancelled = true
     }
-  }, [conversationId, viewer, userId, reloadToken])
+  }, [conversationId, viewer, userId, reloadToken, update])
 
   // ----- realtime + polling safety net ------------------------------------
   useEffect(() => {
     if (!conversationId) return
     const convId = conversationId
 
+    let disposed = false
+    let lastRefreshAt = 0
     const refreshLatest = async () => {
+      lastRefreshAt = Date.now()
       try {
         const page = await fetchMessages(convId)
-        if (!aliveRef.current || convRef.current !== convId) return
+        if (disposed || !aliveRef.current || convRef.current !== convId) return
         update((prev) => applyServerMessages(prev, page.messages, page.attachments))
       } catch {
         /* next tick will try again */
       }
     }
 
-    const unsubscribe = subscribeToThread(convId, (row, event) => {
-      if (convRef.current !== convId) return
-      if (event === 'UPDATE') {
-        update((prev) => applyServerMessage(prev, row))
-        return
-      }
+    const onRow = (row: SupportMessageRow, event: 'INSERT' | 'UPDATE') => {
+      if (disposed || convRef.current !== convId) return
+      // Show the message right away (attachments unknown → keep what we have);
+      // pictures, if any, are filled in by the follow-up fetch below.
+      update((prev) => applyServerMessage(prev, row))
+      if (event === 'UPDATE') return
       void (async () => {
         try {
           const atts = (await fetchAttachmentsFor([row.id]))[row.id] ?? []
-          if (aliveRef.current && convRef.current === convId) update((prev) => applyServerMessage(prev, row, atts))
+          if (!disposed && aliveRef.current && convRef.current === convId && atts.length > 0) {
+            update((prev) => applyServerMessage(prev, row, atts))
+          }
         } catch {
           void refreshLatest()
         }
       })()
-    })
+    }
+
+    // Realtime channel with recovery. `live` is true only while the channel is
+    // joined; until then (connecting, error, timeout, closed) we poll fast.
+    let live = false
+    let generation = 0
+    let attempt = 0
+    let retryTimer: number | undefined
+    let stopChannel: () => void = () => undefined
+
+    const connect = () => {
+      const gen = ++generation
+      try {
+        stopChannel = subscribeToThread(convId, onRow, (status) => {
+          if (disposed || gen !== generation) return // a channel we already replaced
+          if (status === 'SUBSCRIBED') {
+            live = true
+            attempt = 0
+            // Catch up on anything written between the last fetch and this join
+            // (first open, or a rejoin after the phone slept / network switched).
+            void refreshLatest()
+            return
+          }
+          live = false
+          if (retryTimer !== undefined) return
+          const delay = Math.min(REALTIME_RETRY_MAX_MS, REALTIME_RETRY_BASE_MS * 2 ** attempt)
+          attempt += 1
+          retryTimer = window.setTimeout(() => {
+            retryTimer = undefined
+            if (disposed) return
+            generation += 1 // ignore the CLOSED event of the channel we remove now
+            stopChannel()
+            connect()
+          }, delay)
+        })
+      } catch {
+        live = false // Realtime unavailable: fast polling keeps the thread current
+      }
+    }
+    connect()
 
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refreshLatest()
-    }, POLL_INTERVAL_MS)
+      if (document.visibilityState !== 'visible') return
+      if (live && Date.now() - lastRefreshAt < POLL_INTERVAL_MS) return
+      void refreshLatest()
+    }, REALTIME_DOWN_POLL_INTERVAL_MS)
     const onVisible = () => {
       if (document.visibilityState === 'visible') void refreshLatest()
     }
@@ -189,7 +246,10 @@ export function useSupportThread({ conversationId, viewer, userId }: UseSupportT
     window.addEventListener('online', onVisible)
 
     return () => {
-      unsubscribe()
+      disposed = true
+      generation += 1
+      window.clearTimeout(retryTimer)
+      stopChannel()
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('online', onVisible)

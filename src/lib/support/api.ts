@@ -373,9 +373,12 @@ export async function adminRevokeDeviceSession(
 // ---------------------------------------------------------------------
 // Realtime (postgres_changes obeys the SELECT policies in 009)
 // ---------------------------------------------------------------------
+export type ThreadChannelStatus = 'SUBSCRIBED' | 'CHANNEL_ERROR' | 'TIMED_OUT' | 'CLOSED'
+
 export function subscribeToThread(
   conversationId: string,
   onMessage: (row: SupportMessageRow, event: 'INSERT' | 'UPDATE') => void,
+  onStatus?: (status: ThreadChannelStatus) => void,
 ): () => void {
   const client = db()
   const channel = client
@@ -390,7 +393,7 @@ export function subscribeToThread(
       { event: 'UPDATE', schema: 'public', table: 'support_messages', filter: `conversation_id=eq.${conversationId}` },
       (payload) => onMessage(payload.new as SupportMessageRow, 'UPDATE'),
     )
-    .subscribe()
+    .subscribe((status) => onStatus?.(status as ThreadChannelStatus))
   return () => {
     void client.removeChannel(channel)
   }
