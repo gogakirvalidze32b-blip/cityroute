@@ -16,7 +16,7 @@ const BASELINE = JSON.parse(
 ) as MigrationBaseline
 const REPORT = resolve(__dirname, '../../../docs/chainage-migration/PIN_COMPARISON_REPORT.md')
 
-import { intendedTriggerDistance, positionChangeIntended } from './intended-changes'
+import { finishUturnOnlyDifference, intendedTriggerDistance, positionChangeIntended } from './intended-changes'
 
 describe('old vs new comparison report', () => {
   it('every PIN, instruction, audio file, route geometry and speed band is unchanged', () => {
@@ -33,7 +33,13 @@ describe('old vs new comparison report', () => {
     for (const old of BASELINE.routes) {
       const now = current.routes.find((route) => route.slug === old.slug)!
       const table = pinChainageTable(old.slug)!
-      const geometrySame = now.examRouteLine.hash === old.examRouteLine.hash && now.examMapRouteLines.hash === old.examMapRouteLines.hash
+      // Only the reviewed finish U-turn (intended-changes.ts, 2026-12-05) may differ.
+      const geometrySame =
+        finishUturnOnlyDifference(old.examRouteLine.coordinates, now.examRouteLine.coordinates, old.slug) === null &&
+        old.examMapRouteLines.lines === now.examMapRouteLines.lines &&
+        old.examMapRouteLines.coordinates.every(
+          (line, index) => finishUturnOnlyDifference(line, now.examMapRouteLines.coordinates[index], old.slug) === null,
+        )
       const bandsSame = JSON.stringify(now.speedKmBands) === JSON.stringify(old.speedKmBands)
       lines.push(`## ${old.slug}`, '')
       lines.push(`- PINs: old ${old.pinCount}, new ${now.pinCount} — ${old.pinCount === now.pinCount ? 'same' : 'DIFFERENT'}`)

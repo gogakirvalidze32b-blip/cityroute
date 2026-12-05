@@ -105,21 +105,31 @@ describe('roundSharpRouteCorners', () => {
     }
   })
 
-  it('pulls the shared finish hairpin tip ≥45 m off the blue line on all 4 routes', () => {
+  it('the shared finish U-turn follows drawing telavi.kml inside the junction on all 4 routes, without a hairpin knot', () => {
+    // 2026-12-05 (drawing telavi.kml): replaces the earlier rule that pulled the
+    // tip ≥45 m back — that left a ~4.5 m hairpin cutting across the median, and on
+    // Route 2 the car then drove on its own start run while finishing. The turn is a
+    // 3 m fillet inside the KML "V": it never reaches past the apex where the roads merge.
     const tip: [number, number] = [41.934319, 45.478401]
+    const kmlReturn: [number, number] = [41.9341205, 45.47817611]
+    const m = (p: readonly number[], q: readonly number[]) => Math.hypot((p[0]! - q[0]!) * 110540, (p[1]! - q[1]!) * 82000)
     for (const slug of ['route-1', 'route-2', 'route-3', 'route-4'] as const) {
       const route = TELAVI_ROUTES_FALLBACK.find((r) => r.slug === slug)!
       const pins = [...route.pins].sort((a, b) => a.sort_order - b.sort_order)
-      const rounded = examRouteLine(slug, pins)
+      const line = examRouteLine(slug, pins)
       // R2 also passes through the same coords outbound earlier — measure the finish half.
-      const start = slug === 'route-2' ? Math.floor(rounded.length * 0.82) : 0
-      let minD = Infinity
-      for (let i = start; i < rounded.length; i++) {
-        const p = rounded[i]!
-        const d = Math.hypot((p[0] - tip[0]) * 110540, (p[1] - tip[1]) * 82000)
-        if (d < minD) minD = d
-      }
-      expect(minD, slug).toBeGreaterThanOrEqual(45)
+      const start = slug === 'route-2' ? Math.floor(line.length * 0.82) : 0
+      const finish = line.slice(start)
+      const minD = Math.min(...finish.map((p) => m(p, tip)))
+      expect(minD, `${slug} arc top below the apex`).toBeGreaterThan(8)
+      expect(minD, `${slug} arc top below the apex`).toBeLessThan(14)
+      expect(Math.min(...finish.map((p) => m(p, kmlReturn))), `${slug} KML return point`).toBeLessThan(0.5)
+      // The old hairpin apex sat in the middle of the median; no point is near it now.
+      const oldHairpinApex: [number, number] = [41.93390292, 45.47808697]
+      const nearOldApex = line
+        .slice(start)
+        .filter((p) => Math.hypot((p[0] - oldHairpinApex[0]) * 110540, (p[1] - oldHairpinApex[1]) * 82000) < 4)
+      expect(nearOldApex, slug).toEqual([])
     }
   })
 })

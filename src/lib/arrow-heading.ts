@@ -1,4 +1,4 @@
-import { forwardBearingAlongRoute, type PreparedRouteGeometry } from '@/lib/pure-route-geometry'
+import { forwardBearingAlongRoute, positionAtChainageMeters, type PreparedRouteGeometry } from '@/lib/pure-route-geometry'
 
 /**
  * Vehicle-arrow heading helpers (arrow ONLY — no PIN / km / speed-zone logic).
@@ -199,6 +199,115 @@ export function recentTravelBearing(
   return null
 }
 
+// ---------------------------------------------------------------------------
+// Turn entry (arrow only)
+//
+// Where the two legs of a U-turn run side by side (the Alazani finish: both
+// carriageways merge at the KML apex), the matcher can place the car on the
+// return leg while it is still driving up the approach. The arrow then points
+// back down the road the car is driving up; on Route 2 the wrong-pass check below
+// even moved it onto the START run (same line through the apex) — the arrow ran on
+// north and swung back, as if reversing. If the arrow's own pass, just behind it,
+// lies on the car and runs the way the car is driving, the arrow stays there.
+// ---------------------------------------------------------------------------
+const TURN_ENTRY_BEHIND_M = 60
+const TURN_ENTRY_MAX_CROSS_TRACK_M = 4
+/** Same, when a moving GPS course disagrees with the arrow (m). */
+const TURN_ENTRY_GPS_MAX_CROSS_TRACK_M = 12
+const TURN_ENTRY_MIN_GAIN_M = 5
+const TURN_ENTRY_MAX_TRAVEL_DIFF_DEG = 50
+const TURN_ENTRY_MIN_DISAGREE_DEG = 90
+
+const TURN_ENTRY_CHORD_M = 25
+/** GPS course this far from the arrow = the arrow ran ahead of the car (below: it follows the turn). */
+const TURN_ENTRY_GPS_DISAGREE_DEG = 45
+/** GPS course is trusted from this speed (m/s). */
+const TURN_ENTRY_GPS_MIN_SPEED_MPS = 3
+/** Below this GPS speed (m/s) the car is stopped: the arrow holds still. */
+const ARROW_STOPPED_SPEED_MPS = 1
+/** An override whose route point is this far from the GPS fix is released (m). */
+const OVERRIDE_RELEASE_GAP_M = 30
+
+/** Straight-line bearing of the route from chainage `fromM` to `toM` (null if too short). */
+function routeChordBearing(geometry: PreparedRouteGeometry, fromM: number, toM: number): number | null {
+  const from = Math.max(0, fromM)
+  const to = Math.min(geometry.totalLengthMeters, toM)
+  if (to - from < 5) return null
+  const a = positionAtChainageMeters(geometry, from)
+  const b = positionAtChainageMeters(geometry, to)
+  if (!a || !b) return null
+  const [x, y] = toXY([a[0], a[1]], [b[0], b[1]])
+  if (Math.hypot(x, y) < 5) return null
+  return bearingXY(x, y)
+}
+
+/** Nearest point of the route to `position` with chainage in [fromM, toM]. */
+function projectWithinChainage(
+  geometry: PreparedRouteGeometry,
+  position: LL,
+  fromM: number,
+  toM: number,
+): RoutePassCandidate | null {
+  const c = geometry.coordinates
+  const cum = geometry.cumulativeMeters
+  let best: RoutePassCandidate | null = null
+  for (let i = 0; i < c.length - 1; i += 1) {
+    if (cum[i + 1] < fromM || cum[i] > toM) continue
+    const a = toXY(position, c[i] as LL)
+    const b = toXY(position, c[i + 1] as LL)
+    const dx = b[0] - a[0]
+    const dy = b[1] - a[1]
+    const len = cum[i + 1] - cum[i]
+    const len2 = dx * dx + dy * dy
+    const tMin = len > 0 ? Math.max(0, (fromM - cum[i]) / len) : 0
+    const tMax = len > 0 ? Math.min(1, (toM - cum[i]) / len) : 1
+    const t = len2 > 0 ? Math.max(tMin, Math.min(tMax, -(a[0] * dx + a[1] * dy) / len2)) : tMin
+    const d = Math.hypot(a[0] + dx * t, a[1] + dy * t)
+    if (!best || d < best.crossTrackMeters) best = { chainageMeters: cum[i] + t * len, crossTrackMeters: d }
+  }
+  return best
+}
+
+/** Own-pass chainage just behind the arrow that the car is actually on, or null. */
+export function turnEntryChainage(
+  geometry: PreparedRouteGeometry,
+  position: LL,
+  track: readonly ArrowTrackPoint[],
+  arrowChainageMeters: number,
+  /** Trustworthy GPS course of this fix (moving), if any. */
+  gpsCourseDegrees: number | null = null,
+): number | null {
+  const travel = recentTravelBearing(track, position)
+  if (travel == null) return null
+  const here = forwardBearingAlongRoute(geometry, arrowChainageMeters, ARROW_LOOK_AHEAD_M)
+  if (here == null) return null
+  if (gpsCourseDegrees != null) {
+    // A moving phone's own course is the best direction signal. Agreeing with the
+    // arrow (mid-turn, while the 25 m baseline still points the old way): the arrow
+    // is right — never pull it back (Route 2 finish U-turn at 45 km/h). Clearly
+    // disagreeing: the match ran ahead onto the turn apex before the car turned
+    // (Route 3 finish at 25 km/h showed 15° → 307° → 7°) — pull back.
+    if (Math.abs(turnBetween(here, gpsCourseDegrees)) < TURN_ENTRY_GPS_DISAGREE_DEG) return null
+  } else if (Math.abs(turnBetween(here, travel)) < TURN_ENTRY_MIN_DISAGREE_DEG) {
+    return null
+  }
+  const at = positionAtChainageMeters(geometry, arrowChainageMeters)
+  if (!at) return null
+  const [ax, ay] = toXY(position, [at[0], at[1]])
+  const arrowGapMeters = Math.hypot(ax, ay)
+  const behind = projectWithinChainage(geometry, position, arrowChainageMeters - TURN_ENTRY_BEHIND_M, arrowChainageMeters - 1)
+  // With a moving GPS course that clearly disagrees with the arrow, the course is the
+  // evidence; the fix itself may sit a few metres off (Route 2 finish U-turn, seed
+  // 2000: 9.7 m accuracy, match 8 m into the apex → arrow 275° while driving 23°).
+  const maxCrossTrack = gpsCourseDegrees != null ? TURN_ENTRY_GPS_MAX_CROSS_TRACK_M : TURN_ENTRY_MAX_CROSS_TRACK_M
+  if (!behind || behind.crossTrackMeters > maxCrossTrack) return null
+  if (arrowGapMeters < behind.crossTrackMeters + TURN_ENTRY_MIN_GAIN_M) return null
+  const b = forwardBearingAlongRoute(geometry, behind.chainageMeters, ARROW_LOOK_AHEAD_M)
+  if (b == null || Math.abs(turnBetween(b, travel)) >= TURN_ENTRY_MAX_TRAVEL_DIFF_DEG) return null
+  if (gpsCourseDegrees != null && Math.abs(turnBetween(b, gpsCourseDegrees)) >= TURN_ENTRY_MAX_TRAVEL_DIFF_DEG) return null
+  return behind.chainageMeters
+}
+
 /** Chainage of the other pass whose direction matches the car's real travel, or null. */
 export function detectWrongPassChainage(
   geometry: PreparedRouteGeometry,
@@ -206,6 +315,8 @@ export function detectWrongPassChainage(
   track: readonly ArrowTrackPoint[],
   arrowChainageMeters: number,
   aggressive = false,
+  /** Trustworthy GPS course of this fix (moving), if any. */
+  gpsCourseDegrees: number | null = null,
 ): number | null {
   const travel = recentTravelBearing(
     track,
@@ -215,12 +326,26 @@ export function detectWrongPassChainage(
   if (travel == null) return null
   const here = forwardBearingAlongRoute(geometry, arrowChainageMeters, ARROW_LOOK_AHEAD_M)
   if (here == null || Math.abs(turnBetween(here, travel)) < WRONG_PASS_MIN_DISAGREE_DEG) return null
+  // A moving phone's own course agreeing with the arrow's pass: the arrow is on the
+  // right pass, even if the older GPS track (still the approach of a U-turn) says
+  // otherwise. Route 2 finish U-turn (weak GPS): the 25 m track still ran ~26° while
+  // the car already drove 225° → the arrow jumped onto the START run (602 m, 15°).
+  if (gpsCourseDegrees != null && Math.abs(turnBetween(here, gpsCourseDegrees)) < TURN_ENTRY_GPS_DISAGREE_DEG) {
+    return null
+  }
+  // Just through a sharp turn the recent GPS track is still mostly the approach.
+  // If the arrow's own pass just BEHIND it explains that track, it is the right pass
+  // (otherwise Route 2's start run, the same line through the finish apex, "wins").
+  const behind = routeChordBearing(geometry, arrowChainageMeters - TURN_ENTRY_CHORD_M, arrowChainageMeters - 2)
+  if (behind != null && Math.abs(turnBetween(behind, travel)) < WRONG_PASS_MAX_CANDIDATE_DEG) return null
   let best: { ch: number; diff: number } | null = null
   for (const cand of routePassCandidates(geometry, position, 15)) {
     if (Math.abs(cand.chainageMeters - arrowChainageMeters) <= SAME_PASS_M) continue
     const b = forwardBearingAlongRoute(geometry, cand.chainageMeters, ARROW_LOOK_AHEAD_M)
     if (b == null) continue
     const diff = Math.abs(turnBetween(b, travel))
+    // The other pass must also run the way the phone is moving now.
+    if (gpsCourseDegrees != null && Math.abs(turnBetween(b, gpsCourseDegrees)) >= WRONG_PASS_MAX_CANDIDATE_DEG) continue
     if (diff < WRONG_PASS_MAX_CANDIDATE_DEG && (!best || diff < best.diff)) best = { ch: cand.chainageMeters, diff }
   }
   return best ? best.ch : null
@@ -241,9 +366,29 @@ export function stepArrowTracker(
     readonly matchedChainageMeters: number | null
     readonly timestampMs: number
     readonly aggressiveSelfCorrection?: boolean
+    /** Raw GPS course and speed of this fix (optional). */
+    readonly gpsHeadingDegrees?: number | null
+    readonly gpsSpeedMps?: number | null
   },
 ): ArrowTrackerState | null {
   const { geometry, position, matchedChainageMeters, timestampMs, aggressiveSelfCorrection = false } = input
+  // Standing still (traffic stop): GPS jitter is not travel. Freeze the arrow —
+  // no chain moves, no pass switches, no jitter in the travel track. A stop right
+  // before the finish U-turn otherwise flipped it 241° ↔ 4° (realistic GPS drive).
+  if (
+    state?.chain &&
+    input.gpsSpeedMps != null &&
+    Number.isFinite(input.gpsSpeedMps) &&
+    input.gpsSpeedMps < ARROW_STOPPED_SPEED_MPS
+  ) {
+    return state
+  }
+  const gpsCourse =
+    input.gpsHeadingDegrees != null &&
+    Number.isFinite(input.gpsHeadingDegrees) &&
+    (input.gpsSpeedMps ?? 0) >= TURN_ENTRY_GPS_MIN_SPEED_MPS
+      ? input.gpsHeadingDegrees
+      : null
   const track = [...(state?.track ?? []), { position, timestampMs }]
     .filter((p) => timestampMs - p.timestampMs <= TRACK_MAX_AGE_MS)
     .slice(-20)
@@ -271,16 +416,36 @@ export function stepArrowTracker(
     if (hasMatch && Math.abs((matchedChainageMeters as number) - chain.chainageMeters) <= MERGE_BACK_M) {
       override = false
     }
+    // Safety release: the overriding pass must stay with the car. Where two passes
+    // share a road (Route 2 start run = finish approach) the override can pick the
+    // other pass; once the roads part, its point runs away from the GPS and the
+    // arrow froze on it for the rest of the route (realistic GPS drive, seed 2000:
+    // Route 2 arrow stuck at 15° from 0.7 km). Back to the matched progress.
+    if (override && hasMatch) {
+      const at = positionAtChainageMeters(geometry, chain.chainageMeters)
+      const gapMeters = at ? Math.hypot(...toXY(position, [at[0], at[1]])) : Number.POSITIVE_INFINITY
+      if (gapMeters > OVERRIDE_RELEASE_GAP_M) {
+        return {
+          chain: advanceArrowChainage(null, matchedChainageMeters as number, timestampMs),
+          override: false,
+          votes: 0,
+          track,
+        }
+      }
+    }
     return { chain, override, votes: 0, track }
   }
 
   if (hasMatch) chain = advanceArrowChainage(chain, matchedChainageMeters as number, timestampMs)
+  const entry = turnEntryChainage(geometry, position, track, chain.chainageMeters, gpsCourse)
+  if (entry != null) chain = { ...chain, chainageMeters: entry }
   const wrong = detectWrongPassChainage(
     geometry,
     position,
     track,
     chain.chainageMeters,
     aggressiveSelfCorrection,
+    gpsCourse,
   )
   votes = wrong != null ? votes + 1 : 0
   const requiredVotes = aggressiveSelfCorrection ? 1 : WRONG_PASS_VOTES

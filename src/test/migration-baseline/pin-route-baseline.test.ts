@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { captureBaseline, type MigrationBaseline } from './capture-baseline'
-import { intendedTriggerDistance, positionChangeIntended } from './intended-changes'
+import { finishUturnOnlyDifference, intendedTriggerDistance, positionChangeIntended } from './intended-changes'
 
 const BASELINE_PATH = resolve(__dirname, 'pin-route-baseline.json')
 
@@ -57,10 +57,23 @@ describe('chainage migration baseline (PINs, audio, geometry, speed bands)', () 
         }
       })
 
-      it('keeps route geometry identical (match line, map lines, polyline, road trace)', () => {
-        expect(actual.examRouteLine.hash).toBe(expected.examRouteLine.hash)
-        expect(actual.examRouteLine.lengthMeters).toBeCloseTo(expected.examRouteLine.lengthMeters, 6)
-        expect(actual.examMapRouteLines.hash).toBe(expected.examMapRouteLines.hash)
+      it('keeps route geometry identical except the reviewed finish U-turn (match line, map lines, polyline, road trace)', () => {
+        // intended-changes.ts: only the shared Alazani finish U-turn may differ.
+        expect(
+          finishUturnOnlyDifference(expected.examRouteLine.coordinates, actual.examRouteLine.coordinates, expected.slug),
+          `${expected.slug} match line`,
+        ).toBeNull()
+        expect(actual.examMapRouteLines.lines).toBe(expected.examMapRouteLines.lines)
+        for (const [index, line] of expected.examMapRouteLines.coordinates.entries()) {
+          expect(
+            finishUturnOnlyDifference(line, actual.examMapRouteLines.coordinates[index], expected.slug),
+            `${expected.slug} map line ${index}`,
+          ).toBeNull()
+        }
+        // The turn now follows the KML junction (~80 m longer than the old hairpin), never shorter.
+        const added = actual.examRouteLine.lengthMeters - expected.examRouteLine.lengthMeters
+        expect(added).toBeGreaterThan(60)
+        expect(added).toBeLessThan(100)
         expect(actual.polyline).toEqual(expected.polyline)
         expect(actual.examRoadTrace).toEqual(expected.examRoadTrace)
       })

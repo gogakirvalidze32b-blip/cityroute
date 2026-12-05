@@ -229,7 +229,8 @@ describe('final 300 m right-turn PIN audio', () => {
     expect(pinAudioApproachWindowMeters('route-4', 25)).toBe(15)
     const chainage = pinChainageTable('route-4')!.pins.find((item) => item.sort_order === 25)!
     const projection = projectPointToRoute(frozenPreparedGeometry('route-4')!, [pin.lat, pin.lng])!
-    expect(chainage.chainage_m).toBe(6283.158)
+    // 6283.158 + 9.735 m: the Route 4 roundabout now follows the ring (fix-offroad-route-stretches.mts, 2026-12-05).
+    expect(chainage.chainage_m).toBe(6292.893)
     expect(chainage.lead_m).toBe(15)
     expect(projection.crossTrackMeters).toBeLessThan(0.01)
     expect(chainage.chainage_m).toBeCloseTo(projection.chainageMeters, 3)

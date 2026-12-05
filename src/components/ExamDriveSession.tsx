@@ -120,6 +120,7 @@ import {
   type ChainagePin,
   type ChainageTriggerState,
 } from '@/lib/pin-chainage-trigger'
+import { gapBridgeDuePin, type GapBridgeAnchor } from '@/lib/gps-gap-bridge'
 import {
   FIELD_DIAGNOSTICS_ENABLED,
   isChainageTriggerEnabled,
@@ -136,6 +137,7 @@ import {
 } from '@/lib/display-progress'
 import type { VehicleMotion } from '@/lib/vehicle-motion'
 import { chainagePinsForRoute } from '@/data/pin-chainage'
+import { route2ColdRelockWindow } from '@/lib/route-2-finish-relock'
 import { routeGeometryVersion } from '@/data/route-geometry'
 import {
   clearManualPinSelection,
@@ -195,6 +197,25 @@ const PIN_SPEAK_MAX_KM_MISMATCH_M = 150
 const PIN_CROSSING_MAX_SPAN_M = 100
 /** A crossed PIN is spoken only up to this many metres late (same limit as the km trigger + match lag). */
 const PIN_CROSSING_MAX_SPOKEN_LATE_M = 45
+
+/** GPS speed (m/s) below which the car is treated as standing still. */
+const STATIONARY_MAX_SPEED_MPS = 1
+/** Largest forward match step (m) accepted while standing still (drift). */
+const STATIONARY_MAX_ADVANCE_M = 6
+/** Moving: accepted progress ≤ GPS speed × elapsed × 1.5 + this (m). */
+const MOVING_ADVANCE_SLACK_M = 15
+/** A backward match step larger than this while clearly driving forward is drift. */
+const REVERSE_NOISE_MAX_M = 5
+/** Progress may also advance up to raw GPS movement × 1.2 + this (m). */
+const RAW_MOVE_SLACK_M = 10
+/** A stopped car's raw GPS jump counts as movement only with accuracy ≤ this (m). */
+const STOPPED_RAW_MOVE_MAX_ACCURACY_M = 10
+/** A forward match held as ahead-of-speed is accepted on the Nth consistent fix. */
+const AHEAD_HOLD_RELEASE_FIXES = 3
+/** Match-state re-lock this far (m) from the progress guard resets the guard. */
+const GUARD_RELOCK_RESET_M = 150
+/** Legacy trigger: accepted fixes beyond a pending PIN before it is passed silently. */
+const LEGACY_PASS_OVER_CONFIRMATIONS = 2
 
 /** Sort-order resume for Telavi exam routes and the local Tbilisi GPS test city. */
 const FIELD_TEST_SLUGS = new Set(['route-1', 'route-2', 'route-3', 'route-4'])
@@ -965,6 +986,13 @@ export function ExamDriveSession({
       projectPointToRoute(geometry, position)
     if (!snapped) return
     arrowChainageRef.current = null
+    // A re-lock far from the progress guard (restart, resume, route reset) starts a
+    // new reference; a PIN anchor a few metres behind the car keeps the old one.
+    const guard = progressGuardRef.current
+    if (guard && Math.abs(guard.chainageMeters - snapped.chainageMeters) > GUARD_RELOCK_RESET_M) {
+      progressGuardRef.current = null
+      aheadHoldRef.current = null
+    }
     routeMatchStateRef.current = {
       routeId: geometry.routeId,
       chainageMeters: snapped.chainageMeters,
@@ -1084,6 +1112,47 @@ export function ExamDriveSession({
       queuedAudioPinOrdersRef.current.sort((a, b) => a - b)
     }
   }
+  // GPS gap bridge (gps-gap-bridge.ts): last trustworthy forward fix, and a
+  // 250 ms check that speaks the next PIN on predicted progress while GPS is
+  // missing for a few seconds. Both trigger modes; audio queue unchanged.
+  const gapBridgeAnchorRef = useRef<GapBridgeAnchor | null>(null)
+  /** Last ADOPTED route progress (speed-consistency guard), see the GPS handler. */
+  const aheadHoldRef = useRef<{ chainageMeters: number; count: number } | null>(null)
+  const progressGuardRef = useRef<{
+    chainageMeters: number
+    raw: [number, number]
+    timestampMs: number
+    speedMps: number
+  } | null>(null)
+  const legacyPassOverRef = useRef<{ order: number; count: number } | null>(null)
+  useEffect(() => {
+    if (!gpsStarted) return
+    const interval = setInterval(() => {
+      if (phaseRef.current !== 'active') return
+      const pins = chainagePinsRef.current
+      if (!pins) return
+      // Special gating stays with the GPS trigger: PIN 1, Route 2 #3/#4 (agency
+      // exit), roundabout return gates. Loop-context PINs are bridged: the bridge
+      // uses the PIN's own kilometre and a forward, heading-consistent anchor on
+      // the right pass (Route 3 #28 was lost in a 4.9 s gap after the U-turn).
+      const excluded = new Set<number>(route.slug === 'route-2' ? [1, 3, 4] : [1])
+      for (const pin of voicePinsRef.current) {
+        if (identifyRoundaboutGateTarget(route.slug, pin.sort_order, pin.lat, pin.lng)) {
+          excluded.add(pin.sort_order)
+        }
+      }
+      const due = gapBridgeDuePin(gapBridgeAnchorRef.current, Date.now(), pins, chainageDoneOrders(), excluded)
+      if (due == null) return
+      devLog('[GPS GAP BRIDGE]', route.slug.toUpperCase(), '| PIN #' + due, 'spoken on predicted progress')
+      // One PIN per gap: the next one needs a real fix again.
+      gapBridgeAnchorRef.current = null
+      scheduleChainagePin(due, false)
+      const bridgeSave = saveNowRef.current?.()
+      if (bridgeSave) void bridgeSave.catch(() => undefined)
+    }, 250)
+    return () => clearInterval(interval)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gpsStarted, route.slug])
   const completedPreviewOrders = mostAdvancedPinProgress(
     sortedPins,
     initialRoutePinProgress,
@@ -1484,6 +1553,8 @@ export function ExamDriveSession({
     )
     prevGpsRef.current = null
     routeMatchStateRef.current = null
+    progressGuardRef.current = null
+    aheadHoldRef.current = null
     arrowChainageRef.current = null
     speedTrackerRef.current = createSpeedTracker()
     gpsFilterRef.current.reset()
@@ -2036,6 +2107,7 @@ export function ExamDriveSession({
             undefined
         }
         let expectedChainageMeters: number | undefined
+        let expectedChainageWindowMeters: number | undefined
         let expectedPinChainageMeters = usesTargetOccurrenceContext || usesOrderedRouteContext
           ? pendingRouteProjection?.chainageMeters
           : undefined
@@ -2080,6 +2152,22 @@ export function ExamDriveSession({
               expectedPinChainageMeters = contextProjection.chainageMeters
             }
           }
+          // Route 2: its start run shares the finish approach (same carriageway, same
+          // direction, through the U-turn apex). With no PIN nearby, never re-lock behind
+          // the furthest handled PIN — otherwise a car turning at the finish was matched
+          // to the START run (route-2-finish-relock.ts).
+          if (expectedChainageMeters === undefined) {
+            const relock = route2ColdRelockWindow(
+              route.slug,
+              handledOrders,
+              chainagePinsRef.current,
+              routeGeometry.totalLengthMeters,
+            )
+            if (relock) {
+              expectedChainageMeters = relock.expectedChainageMeters
+              expectedChainageWindowMeters = relock.expectedChainageWindowMeters
+            }
+          }
         }
         const routeFix = {
           position: raw,
@@ -2100,6 +2188,7 @@ export function ExamDriveSession({
         let routeMatch = matchGpsPosition(routeGeometry, routeFix, previousRouteMatch, {
           ...routeMatchOptions,
           expectedChainageMeters,
+          expectedChainageWindowMeters,
           expectedForwardChainageMeters,
         })
         // Kilometre trigger only: the legacy lit-PIN corridor never lets a match
@@ -2112,15 +2201,27 @@ export function ExamDriveSession({
         // fixes the lit-PIN corridor (crawl-limited) can exclude the return leg the car
         // is already on, leaving only the opposite carriageway (~14 m away) — progress
         // then froze before the U-turn PIN for good (Route 2 #26/#27).
+        // 2026-12-05 (realistic GPS drive): the same freeze hit the LEGACY trigger
+        // (Production default). After a ~6 s GPS gap the car was 50 m past the lit
+        // PIN; the corridor "lit-aligned recovery" accepted a projection ~50 m from
+        // the fix (clamped at PIN + 20 m), and every later fix was off-route for
+        // good — Route 2 PINs 8–29 never spoke. So the recovery runs in both modes,
+        // also when the steered match is accepted but far from the fix, and its
+        // forward match must agree with a trustworthy GPS heading (never the
+        // opposite carriageway).
         const steeredReverse = routeMatch.accepted && routeMatch.direction === 'reverse'
+        const steeredFarFromFix =
+          routeMatch.accepted &&
+          routeMatch.projection != null &&
+          routeMatch.projection.crossTrackMeters > PIN_FIRE_MAX_CROSS_TRACK_M
         if (
-          chainageTriggerActive() &&
           previousRouteMatch &&
           ((!routeMatch.accepted &&
             (routeMatch.status === 'off-route' ||
               routeMatch.status === 'gps-jump' ||
               routeMatch.status === 'ambiguous-route-match')) ||
-            steeredReverse)
+            steeredReverse ||
+            steeredFarFromFix)
         ) {
           const recovery = matchGpsPosition(routeGeometry, routeFix, previousRouteMatch, routeMatchOptions)
           if (
@@ -2128,7 +2229,9 @@ export function ExamDriveSession({
             recovery.direction === 'forward' &&
             recovery.projection != null &&
             recovery.projection.crossTrackMeters <= PIN_FIRE_MAX_CROSS_TRACK_M &&
-            (!steeredReverse ||
+            (!steeredFarFromFix ||
+              recovery.projection.crossTrackMeters < routeMatch.projection!.crossTrackMeters) &&
+            (!(steeredReverse || steeredFarFromFix || !chainageTriggerActive()) ||
               headingConsistentWithRoute({
                 gpsHeadingDegrees: pos.heading,
                 gpsSpeedMps: pos.speed,
@@ -2231,12 +2334,86 @@ export function ExamDriveSession({
           ) <= pinAudioApproachWindowMeters(route.slug, pending.sort_order) &&
           distanceToPinMeters(raw, [pending.lat, pending.lng]) <=
             Math.max(40, pinAudioTriggerDistanceMeters(route.slug, pending.sort_order))
+        // Standing still (GPS speed ≈ 0, e.g. at a traffic light before a corner):
+        // position drift can snap the match onto the road after the corner, tens
+        // of metres ahead — realistic GPS drive, R1 #16 spoke 56 m early while the
+        // car waited. A stationary car does not progress; hold the last match.
+        // Same while moving: the match may not run ahead of what the car can have
+        // driven (GPS speed × time). At tight bends (Route 4 agency exit) drift
+        // snapped it 40 m around the corner and turned the arrow early.
+        // Measured from the last ADOPTED progress (not the PIN anchor, which can sit
+        // behind the car), with the higher of the previous / current GPS speed (a
+        // car braking right after a GPS gap covered the gap at the old speed).
+        // Also: a car clearly driving forward does not reverse — a >5 m backward
+        // match is drift (Route 4 pull-away: 1306 → 1291 m) and is held.
+        const progressGuard = previousRouteMatch ? progressGuardRef.current : null
+        const guardSpeedMps = pos.speed != null && Number.isFinite(pos.speed) ? pos.speed : null
+        let progressHold: 'ahead-of-speed' | 'reverse-while-driving' | null = null
+        if (progressGuard && routeMatch.nextState && routeMatch.projection && guardSpeedMps != null) {
+          const guardDtS = Math.max(0, (pos.timestamp - progressGuard.timestampMs) / 1000)
+          const guardV = Math.max(progressGuard.speedMps, guardSpeedMps)
+          const advance = routeMatch.nextState.chainageMeters - progressGuard.chainageMeters
+          // A jump the raw GPS really made (fix after a gap, a re-located fix) is
+          // movement, not drift: allow progress up to what the raw fix moved.
+          // Not for a stopped car with a poor fix: that is a multipath spike (Route 2
+          // traffic stop at 2185 m: accuracy 16.5 m, +12 m, then back −14 m).
+          const rawMovedMeters = distanceToPinMeters(progressGuard.raw, raw)
+          const rawMoveTrusted =
+            guardV >= STATIONARY_MAX_SPEED_MPS ||
+            (pos.accuracy != null && Number.isFinite(pos.accuracy) && pos.accuracy <= STOPPED_RAW_MOVE_MAX_ACCURACY_M)
+          const limit = Math.max(
+            guardV < STATIONARY_MAX_SPEED_MPS
+              ? STATIONARY_MAX_ADVANCE_M
+              : guardV * guardDtS * 1.5 + MOVING_ADVANCE_SLACK_M,
+            rawMoveTrusted ? rawMovedMeters * 1.2 + RAW_MOVE_SLACK_M : 0,
+          )
+          if (advance > limit) {
+            // Release: the same forward position confirmed by several moving fixes
+            // in a row is real progress (a re-located fix, a missed stretch), not a
+            // one-off drift snap — never stall on it.
+            const held = aheadHoldRef.current
+            const confirms =
+              guardSpeedMps >= STATIONARY_MAX_SPEED_MPS &&
+              routeMatch.direction === 'forward' &&
+              routeMatch.projection.crossTrackMeters <= 20 &&
+              held != null &&
+              routeMatch.nextState.chainageMeters >= held.chainageMeters - REVERSE_NOISE_MAX_M
+            const count = confirms ? held!.count + 1 : 1
+            aheadHoldRef.current = { chainageMeters: routeMatch.nextState.chainageMeters, count }
+            if (count < AHEAD_HOLD_RELEASE_FIXES) progressHold = 'ahead-of-speed'
+          } else if (
+            advance < -REVERSE_NOISE_MAX_M &&
+            guardSpeedMps >= 3 &&
+            pos.heading != null &&
+            headingConsistentWithRoute({
+              gpsHeadingDegrees: pos.heading,
+              gpsSpeedMps: guardSpeedMps,
+              routeBearingDegrees: routeMatch.projection.segmentBearingDegrees,
+            })
+          ) {
+            progressHold = 'reverse-while-driving'
+          }
+        }
+        if (progressHold !== 'ahead-of-speed') aheadHoldRef.current = null
+        const stationaryDriftJump = progressHold !== null
         const matchUsableForProgress =
           (chainageDecision.action === 'adopt' || pendingPinRecoveryReady) &&
+          !stationaryDriftJump &&
           routeMatch.accepted &&
           routeMatch.nextState != null
 
         if (!matchUsableForProgress) {
+          if (routeMatch.accepted && routeMatch.nextState) {
+            devLog('[ROUTE PROGRESS]', route.slug.toUpperCase(), '| Held:',
+              progressHold ?? (chainageDecision.action === 'freeze' ? chainageDecision.reason : chainageDecision.action === 'adopt' ? 'not-usable' : chainageDecision.action),
+              '| match', Math.round(routeMatch.nextState.chainageMeters) + 'm',
+              '| prev', previousRouteMatch ? Math.round(previousRouteMatch.chainageMeters) + 'm' : '—',
+              '| dt', previousRouteMatch ? ((pos.timestamp - previousRouteMatch.timestampMs) / 1000).toFixed(1) + 's' : '—',
+              '| guard', progressGuard
+                ? `${Math.round(progressGuard.chainageMeters)}m raw-moved ${Math.round(distanceToPinMeters(progressGuard.raw, raw))}m`
+                : '—')
+          }
+          gapBridgeAnchorRef.current = null
           // Priority 2: preserve last valid chainage while recovery continues.
           // Do not adopt an implausible / rejected match into HUD კმ or match lock.
           if (chainageDecision.action === 'freeze') {
@@ -2286,6 +2463,8 @@ export function ExamDriveSession({
               aggressiveSelfCorrection:
                 route.slug === 'route-2' &&
                 (pending?.sort_order === 3 || pending?.sort_order === 4),
+              gpsHeadingDegrees: pos.heading,
+              gpsSpeedMps: pos.speed,
             })
             if (arrowChainageRef.current?.override) {
               rejectChainage = arrowChainageRef.current.chain.chainageMeters
@@ -2307,7 +2486,9 @@ export function ExamDriveSession({
                   ARROW_LOOK_AHEAD_M,
                 )
               : null
-          if (rejectTarget != null) {
+          // Standing still: jitter is not travel — the arrow holds (see arrow-heading.ts).
+          const carStopped = pos.speed != null && Number.isFinite(pos.speed) && pos.speed < STATIONARY_MAX_SPEED_MPS
+          if (rejectTarget != null && !carStopped) {
             setHeading((prev) =>
               stabilizeRoadArrowHeading(prev, rejectTarget, ARROW_MAX_STEP_DEG, ARROW_DEADBAND_DEG, false),
             )
@@ -2320,6 +2501,34 @@ export function ExamDriveSession({
             ? routeMatch.nextState.chainageMeters
             : chainageDecision.chainageMeters
         applyRouteChainageMeters(adoptedChainageMeters)
+        devLog('[ROUTE PROGRESS]', route.slug.toUpperCase(), '| Adopted:', Math.round(adoptedChainageMeters) + 'm')
+        {
+          // Standing still: keep the stop point as the reference, so drift can
+          // never creep progress forward a few metres per fix.
+          const stillStopped =
+            progressGuard != null &&
+            progressGuard.speedMps < STATIONARY_MAX_SPEED_MPS &&
+            guardSpeedMps != null &&
+            guardSpeedMps < STATIONARY_MAX_SPEED_MPS
+          progressGuardRef.current = {
+            chainageMeters: stillStopped ? progressGuard.chainageMeters : adoptedChainageMeters,
+            raw: stillStopped ? progressGuard.raw : [raw[0], raw[1]],
+            timestampMs: pos.timestamp,
+            speedMps: guardSpeedMps ?? 0,
+          }
+        }
+        gapBridgeAnchorRef.current =
+          routeMatch.direction === 'forward' &&
+          routeMatch.projection.crossTrackMeters <= 20 &&
+          pos.speed != null &&
+          pos.speed >= 4 &&
+          headingConsistentWithRoute({
+            gpsHeadingDegrees: pos.heading,
+            gpsSpeedMps: pos.speed,
+            routeBearingDegrees: routeMatch.projection.segmentBearingDegrees,
+          })
+            ? { receivedAtMs: Date.now(), chainageMeters: adoptedChainageMeters, speedMps: pos.speed }
+            : null
         // Arrow = forward look-ahead from matched chainage, slewed on every route.
         routeMatchStateRef.current = routeMatch.nextState
         const matchedPosition: LatLng = [
@@ -2344,6 +2553,8 @@ export function ExamDriveSession({
             aggressiveSelfCorrection:
               route.slug === 'route-2' &&
               (pending?.sort_order === 3 || pending?.sort_order === 4),
+              gpsHeadingDegrees: pos.heading,
+              gpsSpeedMps: pos.speed,
           })
           const matchedHeading = forwardBearingAlongRoute(
             routeGeometry,
@@ -2526,6 +2737,46 @@ export function ExamDriveSession({
           proximityReady && !completion.ready ? '| Proximity fallback' : '',
         )
 
+        // Legacy pass-over (2026-12-05 realistic GPS drive): a GPS gap / sparse fixes
+        // can carry the car beyond the pending PIN's whole speak window without a
+        // crossing being seen. The strict sequence then waited for that PIN forever
+        // and every later PIN stayed silent. Once accepted forward fixes put the car
+        // clearly past the PIN's own kilometre (and not on another pass), pass it
+        // silently like the crossing / kilometre logic does.
+        // Loop-context PINs too: the test is against the PIN's OWN kilometre, so a
+        // match on another pass is outside the 45–150 m window (Route 3 #28 left
+        // #29–#31 waiting after a GPS gap).
+        if (!completion.ready && !proximityReady && !gateTarget) {
+          const ownKilometre = chainagePinsRef.current?.find((entry) => entry.sortOrder === target.sort_order)
+            ?.chainageMeters
+          const beyondMeters = ownKilometre != null ? adoptedChainageMeters - ownKilometre : null
+          const clearlyPast =
+            beyondMeters != null &&
+            beyondMeters > PIN_CROSSING_MAX_SPOKEN_LATE_M &&
+            beyondMeters <= PIN_SPEAK_MAX_KM_MISMATCH_M &&
+            routeMatch.direction !== 'reverse' &&
+            routeMatch.projection.crossTrackMeters <= 20 &&
+            headingConsistentWithRoute({
+              gpsHeadingDegrees: pos.heading,
+              gpsSpeedMps: pos.speed,
+              routeBearingDegrees: routeMatch.projection.segmentBearingDegrees,
+            })
+          if (!clearlyPast) {
+            if (legacyPassOverRef.current?.order === target.sort_order) legacyPassOverRef.current = null
+          } else {
+            const count =
+              legacyPassOverRef.current?.order === target.sort_order ? legacyPassOverRef.current.count + 1 : 1
+            legacyPassOverRef.current = { order: target.sort_order, count }
+            if (count >= LEGACY_PASS_OVER_CONFIRMATIONS && !triggeredRef.current.has(target.id)) {
+              legacyPassOverRef.current = null
+              devLog('[PIN SEQUENCE]', route.slug.toUpperCase(), '| PIN #' + target.sort_order,
+                'passed silently (car ' + Math.round(beyondMeters!) + ' m past it)')
+              scheduleChainagePin(target.sort_order, true)
+              const passSave = saveNowRef.current?.()
+              if (passSave) void passSave.catch(() => undefined)
+            }
+          }
+        }
         // Geometry OR proximity is enough — do not block a ready pin on heading noise.
         if (!completion.ready && !proximityReady) return
         // A PIN speaks only near its own kilometre (PIN table): on roads the route drives
@@ -2550,6 +2801,21 @@ export function ExamDriveSession({
           completion.pinProjection &&
           completion.fixProjection &&
           completion.pinProjection.chainageMeters >= completion.fixProjection.chainageMeters &&
+          // Matched point just before the PIN while the raw fix (latency / fast
+          // car) is already past it: the bearing fix→PIN points backwards, so a
+          // GPS heading that follows the road is enough (realistic GPS drive,
+          // R1 #12 at 70 km/h was otherwise passed silently on the next fix).
+          !(
+            completion.pinProjection.chainageMeters - completion.fixProjection.chainageMeters <= 15 &&
+            pos.heading != null &&
+            pos.speed != null &&
+            pos.speed >= 3 &&
+            headingConsistentWithRoute({
+              gpsHeadingDegrees: pos.heading,
+              gpsSpeedMps: pos.speed,
+              routeBearingDegrees: completion.fixProjection.segmentBearingDegrees,
+            })
+          ) &&
           !audioHeadingOk(
             headingMatches(
               raw,
@@ -3036,6 +3302,8 @@ export function ExamDriveSession({
     displayProgressRef.current = null
     setMapVehicleMotion(null)
     routeMatchStateRef.current = null
+    progressGuardRef.current = null
+    aheadHoldRef.current = null
     arrowChainageRef.current = null
     setPendingPinSortOrder(null)
     if (FIELD_TEST_SLUGS.has(route.slug)) {
@@ -3913,6 +4181,8 @@ export function ExamDriveSession({
     triggeredRef.current = restoredIds
     pinApproachRef.current = new Map()
     routeMatchStateRef.current = null
+    progressGuardRef.current = null
+    aheadHoldRef.current = null
     arrowChainageRef.current = null
     if (FIELD_TEST_SLUGS.has(route.slug)) handledOrdersRef.current = orders
     sessionStartModeRef.current = saved.startMode ?? 'manual'
@@ -4045,6 +4315,8 @@ export function ExamDriveSession({
     triggeredRef.current = pinIdsForOrders(sortedPins, handled)
     pinApproachRef.current = new Map()
     routeMatchStateRef.current = null
+    progressGuardRef.current = null
+    aheadHoldRef.current = null
     arrowChainageRef.current = null
     seedHintChainageRef.current = null
     setPendingPinSortOrder(null)

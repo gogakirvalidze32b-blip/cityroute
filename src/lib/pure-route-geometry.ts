@@ -427,21 +427,11 @@ export function forwardBearingAlongRoute(
     const blendStart = cluster.startChainageMeters - BLEND_HALF_WINDOW_M
     const blendEnd = cluster.endChainageMeters + BLEND_HALF_WINDOW_M
     if (chainageMeters >= blendStart && chainageMeters <= blendEnd) {
-      // Route 2 PIN 3 crosses onto the second carriageway before following the
-      // exit leg. Holding the blend at the first vertex's entry bearing is the
-      // arrow's old "turn too early" behavior; delay this one corridor until the
-      // cluster has reached its exit vertex.
-      const routeSpecificBlendStart =
-        route.routeId === 'route-2'
-          ? cluster.endChainageMeters
-          : blendStart
-      const span = Math.max(1e-6, blendEnd - blendStart)
-      const t = chainageMeters < routeSpecificBlendStart
-        ? 0
-        : smoothstep01(
-            (chainageMeters - routeSpecificBlendStart) /
-            Math.max(1e-6, blendEnd - routeSpecificBlendStart),
-          )
+      // Same blend on every route. (A Route 2 special case used to hold the entry
+      // bearing until the cluster's LAST vertex: through the U-turn crossover after
+      // PIN 2 the arrow kept pointing back down the entry carriageway while the car
+      // crossed, then spun ~180° within 18 m — fixed 2026-12-06.)
+      const t = smoothstep01((chainageMeters - blendStart) / Math.max(1e-6, blendEnd - blendStart))
       return circularLerpAlongPreferredTurn(
         cluster.entryBearingDegrees,
         cluster.exitBearingDegrees,

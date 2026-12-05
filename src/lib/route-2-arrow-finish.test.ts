@@ -113,7 +113,9 @@ describe('route-2 arrow finish corridor (PIN 25→26)', () => {
     let heading = 26
     let maxStep = 0
 
-    for (let step = 0; step <= 28; step++) {
+    // Crawl ~360 m from PIN 25: through the finish U-turn at the median gap
+    // (~240 m after PIN 25 since 2026-12-05) and onto the return carriageway.
+    for (let step = 0; step <= 45; step++) {
       const trueCh = ch25 - 20 + step * 8
       // Match may teleport +140 m past the bend; display must ignore that.
       const matchCh = step >= 10 && step <= 20 ? trueCh + 140 : trueCh

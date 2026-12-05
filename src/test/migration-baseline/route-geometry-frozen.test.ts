@@ -10,6 +10,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { MigrationBaseline } from './capture-baseline'
+import { finishUturnOnlyDifference } from './intended-changes'
 
 const BASELINE = JSON.parse(
   readFileSync(resolve(__dirname, 'pin-route-baseline.json'), 'utf8'),
@@ -49,22 +50,30 @@ if (process.env.WRITE_FROZEN_GEOMETRY === '1') {
 
     it('route line does not change when a PIN is moved (geometry is PIN-independent)', () => {
       for (const route of BASELINE.routes) {
+        const frozen = frozenRouteGeometry(route.slug)!
         const pins = route.pins.map((pin) => ({ lat: pin.lat, lng: pin.lng, sort_order: pin.sort_order }))
         const moved = pins.map((pin, index) =>
           index === Math.floor(pins.length / 2) ? { ...pin, lat: pin.lat + 0.003, lng: pin.lng - 0.002 } : pin,
         )
-        expect(examRouteLine(route.slug, moved), route.slug).toEqual(route.examRouteLine.coordinates)
-        expect(examMapRouteLines(route.slug, moved), route.slug).toEqual(route.examMapRouteLines.coordinates)
-        expect(examRouteLine(route.slug, []), route.slug).toEqual(route.examRouteLine.coordinates)
+        expect(examRouteLine(route.slug, moved), route.slug).toEqual(frozen.matchLine)
+        expect(examMapRouteLines(route.slug, moved), route.slug).toEqual(frozen.mapLines)
+        expect(examRouteLine(route.slug, []), route.slug).toEqual(frozen.matchLine)
       }
     })
     for (const route of BASELINE.routes) {
-      it(`${route.slug}: identical to the pre-migration geometry (points, coordinates, length)`, () => {
+      it(`${route.slug}: identical to the pre-migration geometry except the reviewed finish U-turn`, () => {
         const frozen = frozenRouteGeometry(route.slug)!
         expect(frozen).not.toBeNull()
-        expect(frozen.matchLine).toEqual(route.examRouteLine.coordinates)
-        expect(frozen.mapLines).toEqual(route.examMapRouteLines.coordinates)
-        expect(frozen.version).toBe(versionOf(route.examRouteLine.coordinates))
+        // intended-changes.ts (2026-12-05): only the shared Alazani finish U-turn differs.
+        expect(finishUturnOnlyDifference(route.examRouteLine.coordinates, frozen.matchLine, route.slug)).toBeNull()
+        expect(frozen.mapLines).toHaveLength(route.examMapRouteLines.coordinates.length)
+        for (const [index, line] of route.examMapRouteLines.coordinates.entries()) {
+          expect(finishUturnOnlyDifference(line, frozen.mapLines[index], route.slug), `map line ${index}`).toBeNull()
+        }
+        // The new turn is drawn identically on the map and in the match line.
+        expect(frozen.mapLines.at(-1)!.slice(-30), 'map line carries the same finish U-turn').toEqual(frozen.matchLine.slice(-30))
+        expect(frozen.version).toBe(versionOf(frozen.matchLine))
+        expect(frozen.version).not.toBe(versionOf(route.examRouteLine.coordinates))
       })
     }
   })

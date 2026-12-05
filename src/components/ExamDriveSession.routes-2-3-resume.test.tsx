@@ -1993,8 +1993,11 @@ describe('Telavi field-test routes keep strict progress and resume on production
     const route = routeBySlug(slug)
     expect(sorted(route)).toHaveLength(count)
     expect(examRouteLine(slug, route.pins)).not.toEqual(examRoadTrace(slug, route.pins))
+    // route-3: 5 off-road trace vertices (roundabout spike, sideways Alazani copy) were
+    // dropped on purpose (scripts/fix-offroad-route-stretches.mts, 2026-12-05).
+    const removedOffRoad = slug === 'route-3' ? 5 : 0
     expect(examRouteLine(slug, route.pins).length).toBeGreaterThanOrEqual(
-      examRoadTrace(slug, route.pins)!.length,
+      examRoadTrace(slug, route.pins)!.length - removedOffRoad,
     )
   })
 

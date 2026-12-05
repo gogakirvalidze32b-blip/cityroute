@@ -9,6 +9,12 @@ import {
   pinRouteLine,
 } from '@/lib/pin-route-line'
 import { measureSharpCorners, roundSharpRouteCorners } from '@/lib/round-route-corners'
+import {
+  applyFinishUturnRevision,
+  FINISH_UTURN_TIP,
+  finishUturnOnlyDifference,
+  finishUturnRuns,
+} from '@/test/migration-baseline/intended-changes'
 
 describe('production street line for Telavi routes 1–4', () => {
   it('keeps route 1 official pins and route 4 audited pins', () => {
@@ -48,13 +54,13 @@ describe('production street line for Telavi routes 1–4', () => {
         ? [...Array.from({ length: 11 }, (_, index) => index + 1), ...Array.from({ length: 19 }, (_, index) => index + 13)]
         : Array.from({ length: count }, (_, index) => index + 1),
     )
-    expect(line).toEqual(
-      slug === 'route-3'
-        ? examRouteLine('route-3', pins)
-        : slug === 'route-4'
-        ? examMapRouteLines(slug, pins)[0]
-        : roundSharpRouteCorners(examRoadTrace(slug, pins)!),
-    )
+    if (slug === 'route-1' || slug === 'route-2') {
+      // Built from the street trace; only the reviewed finish U-turn differs
+      // (src/test/migration-baseline/intended-changes.ts, 2026-12-05).
+      expect(finishUturnOnlyDifference(roundSharpRouteCorners(examRoadTrace(slug, pins)!), line)).toBeNull()
+    } else {
+      expect(line).toEqual(slug === 'route-3' ? examRouteLine('route-3', pins) : examMapRouteLines(slug, pins)[0])
+    }
     expect(line.length).toBeGreaterThan(pinRouteLine(pins).length)
     expect(maxPinOffsetFromLineM(pins.map((pin) => [pin.lat, pin.lng]), line)).toBeLessThanOrEqual(40)
   })
@@ -237,7 +243,9 @@ describe('production street line for Telavi routes 1–4', () => {
     const pin26 = pins.find((pin) => pin.sort_order === 26)!
     const mapLine = examMapRouteLines('route-2', pins)[0]!
     const navigationLine = examRouteLine('route-2', pins)
-    const defaultMapLine = roundSharpRouteCorners(raw)
+    // Street-trace line with the reviewed finish U-turn (intended-changes.ts, 2026-12-05).
+    const streetLine = roundSharpRouteCorners(raw)
+    const defaultMapLine = applyFinishUturnRevision(streetLine, finishUturnRuns(streetLine, navigationLine))
     const exactSegment: LatLng[] = [
       [41.930940, 45.476079],
       [41.930672, 45.475908],
@@ -358,29 +366,38 @@ describe('production street line for Telavi routes 1–4', () => {
     }
   })
 
-  it('rounds the shared finish-corridor U-tip on all four routes', () => {
-    const tip = { lat: 41.934319, lng: 45.478401 }
+  it('turns the shared finish U-turn inside the KML junction on a smooth arc (all four routes)', () => {
+    // drawing telavi.kml (2026-12-05): the two carriageways converge at the apex; every
+    // route follows both and turns on the same 3 m fillet ~11 m below the apex.
+    const tip = { lat: FINISH_UTURN_TIP[0], lng: FINISH_UTURN_TIP[1] }
     const distTip = (p: readonly [number, number]) =>
       Math.hypot((p[0] - tip.lat) * 110540, (p[1] - tip.lng) * 82000)
-    /** Finish-corridor pass only (outbound may still traverse the same plaza point). */
+    /** Finish-corridor pass only (Route 2's start run passes the same plaza point). */
     const nearTipInTail = (line: readonly [number, number][]) => {
       const start = Math.floor(line.length * 0.82)
       let best = Infinity
       for (let i = start; i < line.length; i++) best = Math.min(best, distTip(line[i]!))
       return best
     }
+    const turnShapes: string[] = []
     for (const slug of ['route-1', 'route-2', 'route-3', 'route-4'] as const) {
       const route = TELAVI_ROUTES_FALLBACK.find((item) => item.slug === slug)!
       const pins = [...route.pins].sort((a, b) => a.sort_order - b.sort_order)
       const raw = examRoadTrace(slug, pins)!
-      const rounded = examRouteLine(slug, pins)
+      const line = examRouteLine(slug, pins)
       expect(nearTipInTail(raw as [number, number][])).toBeLessThan(3)
-      expect(nearTipInTail(rounded as [number, number][])).toBeGreaterThan(45)
-      // Finish tip must not remain an ultra-sharp V (≥140°) after rounding.
-      const tipSharps = measureSharpCorners(rounded, 140).filter(
-        (c) => Math.hypot((c.lat - tip.lat) * 110540, (c.lng - tip.lng) * 82000) < 40,
+      expect(nearTipInTail(line as [number, number][]), slug).toBeGreaterThan(8)
+      expect(nearTipInTail(line as [number, number][]), slug).toBeLessThan(14)
+      // No sharp V anywhere near the turn: every vertex bends gently.
+      const finishFrom = Math.floor(line.length * 0.82) // Route 2's start run turns east here too
+      const tipSharps = measureSharpCorners(line, 25).filter(
+        (c) => c.index >= finishFrom && Math.hypot((c.lat - tip.lat) * 110540, (c.lng - tip.lng) * 82000) < 60,
       )
-      expect(tipSharps.length).toBe(0)
+      expect(tipSharps, slug).toEqual([])
+      // Same turn on every route (finish pass only — Route 2's start run also passes the gap).
+      const tail = line.slice(finishFrom).filter((p) => distTip(p) < 12)
+      turnShapes.push(tail.map((p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join(' '))
     }
+    expect(new Set(turnShapes).size).toBe(1)
   })
 })
