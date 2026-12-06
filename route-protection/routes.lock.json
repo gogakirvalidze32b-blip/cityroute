@@ -276,8 +276,8 @@
         4
       ],
       "kind": "geometry / arrow bearing",
-      "sha256": "ca8d471d4e39b120b9f8ed9485fa94584781d865ca600ed2ec6746d3d49e6d70",
-      "bytes": 44336
+      "sha256": "0ea9940f8793e9d7e4c00a888dea9b41086df8179e94a344bc5909dad31279f6",
+      "bytes": 47135
     },
     {
       "file": "src/lib/arrow-heading.ts",
@@ -324,8 +324,8 @@
         4
       ],
       "kind": "PIN trigger",
-      "sha256": "e627a4652f7bf326365822f74e2480acfe3533233a6e81bd92c317045bff88e1",
-      "bytes": 9519
+      "sha256": "0802c88fc6283100452734cfb1c8dad52bff4992cc28efdcd0276a6767a0ee58",
+      "bytes": 9811
     },
     {
       "file": "src/lib/pin-chainage-geometry.ts",
@@ -381,8 +381,8 @@
         4
       ],
       "kind": "GPS / PIN / arrow engine",
-      "sha256": "0ebde105347e73d89bc65fc330d0bc08e88155a8a3955223a47f6a1551692de0",
-      "bytes": 211347
+      "sha256": "31ce326ed2d4a1970d638bc5b50ef79ec1cd2f19c138d2d073266185a34f6b0a",
+      "bytes": 214473
     },
     {
       "file": "public/audio/დაწყება.wav",
@@ -775,5 +775,24 @@
       "bytes": 352844
     }
   ],
-  "approvals": []
+  "approvals": [
+    {
+      "at": "2026-12-06T13:02:04.052Z",
+      "files": [
+        "src/lib/pure-route-geometry.ts (modified)"
+      ]
+    },
+    {
+      "at": "2026-12-06T13:02:04.237Z",
+      "files": [
+        "src/lib/pin-chainage-trigger.ts (modified)"
+      ]
+    },
+    {
+      "at": "2026-12-06T13:02:04.418Z",
+      "files": [
+        "src/components/ExamDriveSession.tsx (modified)"
+      ]
+    }
+  ]
 }

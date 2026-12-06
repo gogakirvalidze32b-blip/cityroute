@@ -25,7 +25,30 @@ export interface GpsFix {
   readonly accuracyMeters: number
   readonly timestampMs: number
   readonly headingDegrees?: number | null
+  /** GPS speed (m/s). Needed for the U-turn shortcut below; without it that rule never runs. */
+  readonly speedMetersPerSecond?: number | null
 }
+
+/**
+ * U-turn taken where the real road allows it, not exactly on the drawn line
+ * (2026-12-06, Route 4 PIN 29 field freeze): the car may cross to the return
+ * carriageway at a median gap 30–80 m before the drawn U-turn. The forward
+ * corridor and the lit-PIN bearing then kept the match on the outbound
+ * carriageway, the car's travel showed up as "reverse / stationary" there,
+ * progress froze and every later PIN stayed silent.
+ *
+ * When the car is moving (speed ≥ SHORTCUT_MIN_SPEED_MPS, GPS course known) AGAINST the
+ * forward direction of the road it is matched to (> SHORTCUT_WRONG_ROAD_DEG), a forward
+ * candidate up to SHORTCUT_MAX_FORWARD_M ahead whose forward direction agrees with the
+ * course (< SHORTCUT_COURSE_MATCH_DEG), close to the fix and physically reachable from the
+ * last match, is taken. A route is only ever driven forward, so driving against
+ * the matched road's direction means the match is on the wrong carriageway.
+ */
+const SHORTCUT_MIN_SPEED_MPS = 3
+const SHORTCUT_WRONG_ROAD_DEG = 120
+const SHORTCUT_COURSE_MATCH_DEG = 45
+const SHORTCUT_MAX_FORWARD_M = 300
+const SHORTCUT_MAX_CROSS_TRACK_M = 20
 
 export interface RouteMatchState {
   readonly routeId: ActiveRouteId
@@ -56,6 +79,8 @@ export interface RouteMatchResult {
   readonly projection: RouteProjection | null
   readonly direction: RouteDirection
   readonly nextState: RouteMatchState | null
+  /** The match crossed to the return carriageway of a U-turn (see SHORTCUT_* rules). */
+  readonly uturnShortcut?: boolean
 }
 
 export interface PinRouteCompletionOptions {
@@ -816,6 +841,7 @@ export function matchGpsPosition(
   )
   if (!nearest) return rejected('invalid-fix')
 
+  let usedShortcut = false
   let candidates = projections.map((projection) => ({
     projection,
     score: projection.crossTrackMeters,
@@ -881,7 +907,7 @@ export function matchGpsPosition(
       previous.accuracyMeters +
       fix.accuracyMeters +
       stationaryThresholdMeters
-    candidates = candidates
+    const scored = candidates
       .map(({ projection }) => {
         const deltaMeters = projection.chainageMeters - previous.chainageMeters
         const movementBearing = deltaMeters < 0
@@ -931,6 +957,30 @@ export function matchGpsPosition(
             oppositeCarriagePenalty,
         }
       })
+
+    // U-turn shortcut (see SHORTCUT_* above).
+    const course = fix.headingDegrees
+    const matchedRoadBearing = bearingAtChainageMeters(route, previous.chainageMeters)
+    const drivingAgainstMatchedRoad =
+      course != null &&
+      fix.speedMetersPerSecond != null &&
+      Number.isFinite(fix.speedMetersPerSecond) &&
+      fix.speedMetersPerSecond >= SHORTCUT_MIN_SPEED_MPS &&
+      matchedRoadBearing != null &&
+      angleDifferenceDegrees(course, matchedRoadBearing) > SHORTCUT_WRONG_ROAD_DEG
+    const shortcut = drivingAgainstMatchedRoad
+      ? scored.filter(
+          ({ deltaMeters, projection }) =>
+            deltaMeters > stationaryThresholdMeters &&
+            deltaMeters <= SHORTCUT_MAX_FORWARD_M &&
+            projection.crossTrackMeters <= SHORTCUT_MAX_CROSS_TRACK_M &&
+            angleDifferenceDegrees(course!, projection.segmentBearingDegrees) < SHORTCUT_COURSE_MATCH_DEG &&
+            distanceMeters(previous.position, projection.position) <= allowedTravelMeters,
+        )
+      : []
+
+    usedShortcut = shortcut.length > 0
+    candidates = usedShortcut ? shortcut : scored
       .filter(({ deltaMeters, projection }) => {
         if (Math.abs(deltaMeters) <= allowedTravelMeters) return true
         if (
@@ -957,7 +1007,11 @@ export function matchGpsPosition(
       })
 
     // Hard lock onto the lit-PIN corridor / bearing when the PIN is still ahead.
-    if (litPinStillAhead && preferredForwardChainageMeters !== undefined) {
+    // Not for a U-turn shortcut: that corridor is what held the match on the
+    // carriageway the car had already left.
+    if (usedShortcut) {
+      // keep the shortcut candidates
+    } else if (litPinStillAhead && preferredForwardChainageMeters !== undefined) {
       const corridorMin = Math.max(
         0,
         previous.chainageMeters - Math.max(allowedTravelMeters, 40),
@@ -1164,5 +1218,6 @@ export function matchGpsPosition(
     projection: best.projection,
     direction,
     nextState,
+    ...(usedShortcut ? { uturnShortcut: true } : {}),
   }
 }

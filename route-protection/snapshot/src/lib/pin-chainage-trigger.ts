@@ -32,8 +32,14 @@ export type ChainagePin = {
   readonly lng: number
 }
 
-/** A PIN passed by more than this is outdated and is never spoken. */
-export const PIN_PASS_TOLERANCE_M = 30
+/**
+ * A PIN passed by more than this is outdated and is never spoken.
+ * 45 m = the legacy trigger's limit (PIN_CROSSING_MAX_SPOKEN_LATE_M in
+ * ExamDriveSession). Was 30 m: with ~1.5 s fixes at 70 km/h (≈ 30 m apart) a
+ * PIN whose fixes fell just before its trigger point and just past 30 m was
+ * skipped (realistic GPS drive, Route 1 #33, 2026-12-06).
+ */
+export const PIN_PASS_TOLERANCE_M = 45
 /** Raw GPS must be within this distance of the PIN coordinate to speak it. */
 export const PIN_POSITION_SAFETY_M = 60
 /**

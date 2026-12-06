@@ -193,8 +193,13 @@ const PIN_ANCHOR_OTHER_PASS_M = 30
 const PIN_ANCHOR_NEAR_CAR_M = 60
 /** A PIN never speaks when the car's matched progress is farther than this from the PIN's kilometre. */
 const PIN_SPEAK_MAX_KM_MISMATCH_M = 150
-/** Longest single forward GPS step (m) that may carry the car over a PIN window (5 s at ~70 km/h). */
-const PIN_CROSSING_MAX_SPAN_M = 100
+/**
+ * Longest single forward GPS step (m) that may carry the car over a PIN window
+ * (~10 s at 70 km/h). Was 100 m: a 6 s GPS gap carried the car 128 m and a PIN only
+ * 27 m behind it was passed silently (realistic GPS drive, Route 4 #20). A crossed
+ * PIN is still spoken only up to PIN_CROSSING_MAX_SPOKEN_LATE_M late.
+ */
+const PIN_CROSSING_MAX_SPAN_M = 200
 /** A crossed PIN is spoken only up to this many metres late (same limit as the km trigger + match lag). */
 const PIN_CROSSING_MAX_SPOKEN_LATE_M = 45
 
@@ -2174,6 +2179,7 @@ export function ExamDriveSession({
           accuracyMeters: pos.accuracy,
           timestampMs: pos.timestamp,
           headingDegrees: pos.heading,
+          speedMetersPerSecond: pos.speed,
         }
         const routeMatchOptions = {
           nowMs: Date.now(),
@@ -2321,6 +2327,9 @@ export function ExamDriveSession({
             : 0,
           maxReverseMeters:
             route.slug === 'route-2' && pending?.sort_order === 4 ? 2 : undefined,
+          // U-turn shortcut: the matcher already checked it is reachable from the last
+          // match and agrees with the GPS course; the route metres jump past the drawn turn.
+          forwardSlackMeters: routeMatch.uturnShortcut ? 300 : undefined,
         })
         const pendingPinRecoveryReady =
           pending != null &&
@@ -2348,11 +2357,41 @@ export function ExamDriveSession({
         // match is drift (Route 4 pull-away: 1306 → 1291 m) and is held.
         const progressGuard = previousRouteMatch ? progressGuardRef.current : null
         const guardSpeedMps = pos.speed != null && Number.isFinite(pos.speed) ? pos.speed : null
-        let progressHold: 'ahead-of-speed' | 'reverse-while-driving' | null = null
-        if (progressGuard && routeMatch.nextState && routeMatch.projection && guardSpeedMps != null) {
+        let progressHold: 'ahead-of-speed' | 'reverse-while-driving' | 'reverse-while-stopped' | null = null
+        if (
+          progressGuard &&
+          routeMatch.nextState &&
+          routeMatch.projection &&
+          guardSpeedMps != null &&
+          // A U-turn shortcut moves the route metres far more than the car drove (it
+          // skipped the drawn turn); it is not drift (see pure-route-geometry SHORTCUT_*).
+          !routeMatch.uturnShortcut
+        ) {
           const guardDtS = Math.max(0, (pos.timestamp - progressGuard.timestampMs) / 1000)
           const guardV = Math.max(progressGuard.speedMps, guardSpeedMps)
-          const advance = routeMatch.nextState.chainageMeters - progressGuard.chainageMeters
+          // Measure from where the last fix really was on the road: adopted progress can
+          // lag that fix (realistic GPS drive, Route 2 5.28 km: progress 22 m behind, the
+          // next fix then looked 59 m ahead after 1.5 s and was held — progress lagged 51 m).
+          const guardRawOnRoad = projectPointToRouteNearChainage(
+            routeGeometry,
+            progressGuard.raw,
+            progressGuard.chainageMeters,
+            40,
+          )
+          // Only on the SAME leg of the road: at a U-turn tip the last fix can project
+          // onto the return carriageway ~10–30 m further along, and a normal forward
+          // step then looked like reversing and was held (seed 1000 realistic drive,
+          // Route 2 8745 m: arrow flipped to the return leg and back).
+          const guardLegBearing = forwardBearingAlongRoute(routeGeometry, progressGuard.chainageMeters, 10)
+          const guardRawSameLeg =
+            guardRawOnRoad != null &&
+            guardLegBearing != null &&
+            Math.abs(((guardRawOnRoad.segmentBearingDegrees - guardLegBearing + 540) % 360) - 180) <= 45
+          const guardBase =
+            guardRawOnRoad && guardRawSameLeg && guardRawOnRoad.crossTrackMeters <= 20
+              ? Math.max(progressGuard.chainageMeters, guardRawOnRoad.chainageMeters)
+              : progressGuard.chainageMeters
+          const advance = routeMatch.nextState.chainageMeters - guardBase
           // A jump the raw GPS really made (fix after a gap, a re-located fix) is
           // movement, not drift: allow progress up to what the raw fix moved.
           // Not for a stopped car with a poor fix: that is a multipath spike (Route 2
@@ -2392,6 +2431,10 @@ export function ExamDriveSession({
             })
           ) {
             progressHold = 'reverse-while-driving'
+          } else if (advance < -REVERSE_NOISE_MAX_M && guardV < STATIONARY_MAX_SPEED_MPS) {
+            // Standing still (traffic stop): a >5 m backward match is a multipath
+            // spike (realistic GPS drive, Route 2 1442 m: accuracy 19.5 m, −19 m).
+            progressHold = 'reverse-while-stopped'
           }
         }
         if (progressHold !== 'ahead-of-speed') aheadHoldRef.current = null
@@ -2701,7 +2744,9 @@ export function ExamDriveSession({
             // Sparse GPS / jitter: a step that jumps over the PIN window still reaches it.
             // Loop-context PINs too: crossingPinChainageMeters limits it to the PIN's own
             // occurrence (its real kilometre), so the other carriageway can never fire it.
-            crossingMaxSpanMeters: PIN_CROSSING_MAX_SPAN_M,
+            // A U-turn shortcut step can be longer (it skips the drawn turn); a PIN it
+            // carried the car past is still spoken when at most 45 m late.
+            crossingMaxSpanMeters: routeMatch.uturnShortcut ? 300 : PIN_CROSSING_MAX_SPAN_M,
             crossingPinChainageMeters: chainagePinsRef.current?.find((entry) => entry.sortOrder === target.sort_order)
               ?.chainageMeters,
           },
@@ -3662,11 +3707,18 @@ export function ExamDriveSession({
     const matchedChainage = routeMatchStateRef.current?.chainageMeters
     if (
       tableChainage != null &&
-      matchedChainage != null &&
-      Math.abs(matchedChainage - tableChainage) <= PIN_ANCHOR_NEAR_CAR_M &&
       (pinChainage == null || Math.abs(pinChainage - tableChainage) > PIN_ANCHOR_OTHER_PASS_M)
     ) {
-      pinChainage = tableChainage
+      if (matchedChainage != null && Math.abs(matchedChainage - tableChainage) <= PIN_ANCHOR_NEAR_CAR_M) {
+        pinChainage = tableChainage
+      } else if (pinChainage != null) {
+        // 2026-12-06 (Route 4 PIN 29, U-turn taken before the drawn one): the
+        // projection is on another pass and the car is not at the PIN's own
+        // kilometre either (e.g. it is already 70 m past it). Anchoring there
+        // threw progress 250 m back onto the outbound carriageway and every
+        // later PIN was lost. Keep the car's own progress instead.
+        return
+      }
     }
     if (pinChainage == null) return
     const decision = decideChainageFromPinAnchor(pinChainage)
